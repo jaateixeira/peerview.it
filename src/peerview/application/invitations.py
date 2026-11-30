@@ -33,6 +33,7 @@ from peerview.application.verification import hash_token
 from peerview.domain.allocation import conflicts
 from peerview.domain.anonymity import Viewer
 from peerview.domain.calls import Call, SubmissionId
+from peerview.domain.credits import euros
 from peerview.domain.identity import User, UserId
 from peerview.domain.invitations import (
     MAX_COVER_LETTER,
@@ -94,6 +95,8 @@ class InvitationPreview:
     invited_by: str
     email_hint: str
     work_count: int
+    fee_cents: int | None = None  # the round's reviews are paid (ADR 0030)
+    fee_terms: str = ""
 
 
 @dataclass(frozen=True)
@@ -241,11 +244,18 @@ class InvitationsService:
             else ""
         )
         asked = "an author on peerview.it" if hidden else who
+        fee = ""
+        if round_.fee_cents is not None:
+            terms = f" Payment terms: {round_.fee_terms}" if round_.fee_terms else ""
+            fee = (
+                f"Reviews in this round are paid: {euros(round_.fee_cents)} each.{terms}\n"
+                "The organizer pays you directly; peerview.it does not handle the payment.\n\n"
+            )
         self._mailer.send(
             inv.email.value,
             f"Invitation to review: {call.title}",
             f'Hello,\n\n{who} invited you to review in "{space.name if space else ""}": '
-            f"{call.title}, round {round_.number}.\n\n{why}{message}"
+            f"{call.title}, round {round_.number}.\n\n{why}{fee}{message}"
             f"Open your invitation:\n{self._base_url}/i/{token}\n\n"
             f"The link is personal and works for {inv.email.value} only: sign up or log in with "
             f"this address and confirm it. It expires on {inv.expires_at:%Y-%m-%d}. "
@@ -284,6 +294,8 @@ class InvitationsService:
             ANONYMOUS_INVITER if hidden else (inviter.display_name if inviter else "Someone"),
             mask_email(inv.email),
             len(inv.submission_ids),
+            round_.fee_cents,
+            round_.fee_terms,
         )
 
     def _hides_inviter(self, round_: ReviewRound, call: Call, inviter: UserId) -> bool:

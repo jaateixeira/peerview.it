@@ -88,8 +88,8 @@ class InMemoryRoundRepository:
                 raise DuplicateTask
             self._tasks[task.id] = task
 
-    def replace_tasks(self, round_id: RoundId, tasks: Sequence[ReviewTask]) -> None:
-        for tid in [t.id for t in self._tasks.values() if t.round_id == round_id]:
+    def replace_allocated_tasks(self, round_id: RoundId, tasks: Sequence[ReviewTask]) -> None:
+        for tid in [t.id for t in self._tasks.values() if t.round_id == round_id and not t.manual]:
             del self._tasks[tid]
         self.add_tasks(tasks)
 
@@ -98,6 +98,11 @@ class InMemoryRoundRepository:
 
     def delete_task(self, task_id: TaskId) -> None:
         self._tasks.pop(task_id, None)
+
+    def set_task_paid(self, task_id: TaskId, at: datetime | None) -> None:
+        task = self._tasks.get(task_id)
+        if task is not None:
+            self._tasks[task_id] = replace(task, paid_at=at)
 
     def tasks_of_round(self, round_id: RoundId) -> list[ReviewTask]:
         return [t for t in self._tasks.values() if t.round_id == round_id]

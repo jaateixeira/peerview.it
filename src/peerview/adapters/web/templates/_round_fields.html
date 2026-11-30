@@ -24,5 +24,13 @@
     <input type="date" name="closes_on" data-min-today min="{{ min_day(due) }}" value="{{ due|day }}"></label>
   <label class="field">at <input type="time" name="closes_time" value="{{ due|time_of }}"></label>
 </div>
+<fieldset class="field">
+  <legend>Paid reviews <small>(optional)</small></legend>
+  <label class="field">Fee per review in euros <small>(leave empty if reviews are not paid)</small>
+    <input type="text" name="fee" inputmode="decimal" maxlength="12" placeholder="50" value="{{ r.fee_cents|euros if r and r.fee_cents else '' }}"></label>
+  <label class="field">Payment terms <small>(how and when you pay; optional)</small>
+    <input type="text" name="fee_terms" maxlength="300" value="{{ r.fee_terms if r else '' }}"></label>
+  <p class="hint">Reviewers see the fee and the terms. You pay them yourself and mark each review paid here; peerview.it does not handle the money.</p>
+</fieldset>
 <p class="hint">Times are in {{ your_zone() }} time. Reviews are due at 16:00 unless you choose another time.
   Join a paid plan to choose when peerview.it sends reminders.</p>

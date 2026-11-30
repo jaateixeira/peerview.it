@@ -192,3 +192,14 @@ def test_an_unchanged_past_due_time_does_not_block_editing_the_round():
         c.teacher, f"/rounds/{rid}/edit", {**edit, "per_submission": "2"}, page=page_of(c, call)
     )
     assert r.status_code == 303
+
+
+def test_a_round_with_paid_reviews_shows_the_fee_and_refuses_a_bad_one():
+    c, call, _ = course_with_work(2)
+    r = new_round(c, call, fee="49,90", fee_terms="Bank transfer within 30 days")
+    assert r.status_code == 303
+    page = c.teacher.get(page_of(c, call)).text
+    assert "€49.90" in page and "Bank transfer within 30 days" in page
+    r = new_round(c, call, fee="a lot")
+    assert r.status_code == 400 and "fee" in r.text
+    assert "Round 2" not in c.teacher.get(page_of(c, call)).text

@@ -55,6 +55,8 @@ def _round(row: Row) -> ReviewRound:
         _utc(row.closes_at),
         row.release_key,
         _utc(row.released_at),
+        row.fee_cents,
+        row.fee_terms,
     )
 
 
@@ -71,6 +73,7 @@ def _task(row: Row) -> ReviewTask:
         SubmissionId(row.submission_id),
         row.revision_number,
         bool(row.manual),
+        _utc(row.paid_at),
     )
 
 
@@ -86,6 +89,7 @@ def _task_values(task: ReviewTask) -> dict[str, object]:
         "submission_id": task.submission_id,
         "revision_number": task.revision_number,
         "manual": task.manual,
+        "paid_at": task.paid_at,
     }
 
 
@@ -115,6 +119,8 @@ class SqlRoundRepository:
                         closes_at=round_.closes_at,
                         release_key=round_.release_key,
                         released_at=round_.released_at,
+                        fee_cents=round_.fee_cents,
+                        fee_terms=round_.fee_terms,
                     )
                 )
         except IntegrityError:
@@ -137,6 +143,8 @@ class SqlRoundRepository:
                     opens_at=round_.opens_at,
                     closes_at=round_.closes_at,
                     release_key=round_.release_key,
+                    fee_cents=round_.fee_cents,
+                    fee_terms=round_.fee_terms,
                 )
             )
 
@@ -213,9 +221,13 @@ class SqlRoundRepository:
         except IntegrityError:
             raise DuplicateTask from None
 
-    def replace_tasks(self, round_id: RoundId, tasks: Sequence[ReviewTask]) -> None:
+    def replace_allocated_tasks(self, round_id: RoundId, tasks: Sequence[ReviewTask]) -> None:
         with self._engine.begin() as conn:
-            conn.execute(delete(review_tasks).where(review_tasks.c.round_id == round_id))
+            conn.execute(
+                delete(review_tasks).where(
+                    review_tasks.c.round_id == round_id, review_tasks.c.manual.is_(False)
+                )
+            )
             _insert_tasks(conn, tasks)
 
     def get_task(self, task_id: TaskId) -> ReviewTask | None:
@@ -226,6 +238,12 @@ class SqlRoundRepository:
     def delete_task(self, task_id: TaskId) -> None:
         with self._engine.begin() as conn:
             conn.execute(delete(review_tasks).where(review_tasks.c.id == task_id))
+
+    def set_task_paid(self, task_id: TaskId, at: datetime | None) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(
+                update(review_tasks).where(review_tasks.c.id == task_id).values(paid_at=at)
+            )
 
     def tasks_of_round(self, round_id: RoundId) -> list[ReviewTask]:
         with self._engine.connect() as conn:

@@ -33,7 +33,7 @@ from peerview.domain.identity import User
 from peerview.domain.invitations import InvalidInvitation
 from peerview.domain.party import GroupParty, Party, UserParty
 from peerview.domain.release import DEFAULT_RELEASE
-from peerview.domain.rounds import DEFAULT_ANONYMITY, InvalidRound, RoundId, TaskId
+from peerview.domain.rounds import DEFAULT_ANONYMITY, InvalidRound, RoundId, TaskId, parse_fee
 from peerview.domain.tenancy import SpaceId
 
 
@@ -183,6 +183,8 @@ def build_rounds_router(
             "release_key": kit.text(f, "release") or DEFAULT_RELEASE.value,
             "opens_at": parse_when(kit.text(f, "opens_at"), zone),
             "closes_at": parse_due(kit.text(f, "closes_on"), kit.text(f, "closes_time"), zone),
+            "fee_cents": parse_fee(kit.text(f, "fee")),
+            "fee_terms": kit.text(f, "fee_terms"),
         }
 
     @router.post("/calls/{call_id}/rounds")
@@ -266,6 +268,16 @@ def build_rounds_router(
     async def remove_task(request: Request, round_id: str, task_id: str) -> Response:
         call_id = await run(call_of_sync, current_user(request), round_id)
         return await act(request, call_id, lambda u, _f: rounds.remove_task(u.id, TaskId(task_id)))
+
+    @router.post("/rounds/{round_id}/tasks/{task_id}/paid")
+    async def mark_paid(request: Request, round_id: str, task_id: str) -> Response:
+        """The organizer notes that she paid a review, or takes the note back (ADR 0030)."""
+        call_id = await run(call_of_sync, current_user(request), round_id)
+
+        def action(u: User, f: FormData) -> None:
+            rounds.mark_paid(u.id, TaskId(task_id), paid=kit.text(f, "paid") == "yes")
+
+        return await act(request, call_id, action)
 
     @router.post("/rounds/{round_id}/invitations")
     async def invite_reviewer(request: Request, round_id: str) -> Response:

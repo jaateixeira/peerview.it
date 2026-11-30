@@ -47,7 +47,14 @@
         {% elif ws.review %}<p><small>{{ 'Submitted' if ws.review.submitted else 'Draft' }}.</small></p>{% endif %}
       </form>
       {% else %}
-      <p class="card">There is no rubric for this work. You can still comment on it.</p>
+      <form method="post" action="/tasks/{{ ws.task.id }}" hx-boost="false" class="card form" id="review-form">
+        <h2>Your review</h2>
+        <p>There is no rubric for this work: your comments on it are your review.{% if ws.can_edit and not (ws.review and ws.review.submitted) %} Submit it when you have written them.{% endif %}</p>
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <input type="hidden" id="version" name="version" value="{{ ws.version }}">
+        {% if ws.review and ws.review.submitted %}<p><small>Submitted.{% if ws.can_edit %} You can still add comments until the round closes.{% endif %}</small></p>
+        {% elif ws.can_edit %}<button class="btn" type="submit" name="intent" value="submit">Submit review</button>{% endif %}
+      </form>
       {% endif %}
 
       <section class="card stack" id="comments">

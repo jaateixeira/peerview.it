@@ -42,4 +42,5 @@ class ManualStrategy:
     automatic = False
 
     def allocate(self, problem: Problem, seed: int) -> Allocation:
-        return Allocation((), {s.key: problem.per_submission for s in problem.submissions})
+        missing = {s.key: problem.need(s.key) for s in problem.submissions}
+        return Allocation((), {key: n for key, n in missing.items() if n})

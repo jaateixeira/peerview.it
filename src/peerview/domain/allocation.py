@@ -5,11 +5,14 @@ A *reviewer* and an *author* are both Parties; each carries the set of people be
 covers "not yourself" and "not your own group" in every direction (person to group, group
 to person, group to group) with one rule. Organizers can add extra conflicts (for example
 declared conflicts of interest).
+
+Reviews a submission already has, from reviewers added by hand or by invitation, stay: they
+count towards its target (`already`), and their pairs are never made twice (`existing`).
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 
@@ -28,6 +31,12 @@ class Problem:
     per_submission: int  # how many reviews each submission should get
     extra_conflicts: frozenset[tuple[str, str]] = frozenset()  # (reviewer key, submission key)
     existing: frozenset[tuple[str, str]] = frozenset()  # pairs that must not be repeated
+    # submission key -> reviews it already has, which count towards `per_submission`
+    already: Mapping[str, int] = field(default_factory=dict[str, int])
+
+    def need(self, submission_key: str) -> int:
+        """How many more reviews this submission should get."""
+        return max(self.per_submission - self.already.get(submission_key, 0), 0)
 
 
 @dataclass(frozen=True)
@@ -50,7 +59,8 @@ def eligible(problem: Problem, reviewer: Slot, submission: Slot) -> bool:
 def balanced_assign(
     problem: Problem, reviewers: Sequence[Slot], submissions: Sequence[Slot]
 ) -> Allocation:
-    """Give each submission `per_submission` distinct, non-conflicting reviewers, always
+    """Give each submission the reviews it still needs (`Problem.need`) from distinct,
+    non-conflicting reviewers, always
     choosing the reviewers with the fewest reviews so far (ties go to the earlier one in
     `reviewers`). Submissions with the fewest eligible reviewers are served first, so scarce
     reviewers are not used up early. If a submission has too few eligible reviewers it gets
@@ -63,12 +73,13 @@ def balanced_assign(
     shortfall: dict[str, int] = {}
     for s in order:
         chosen = sorted(options[s.key], key=lambda r: (load[r.key], position[r.key]))
-        chosen = chosen[: problem.per_submission]
+        need = problem.need(s.key)
+        chosen = chosen[:need]
         for r in chosen:
             load[r.key] += 1
             pairs.append((r.key, s.key))
-        if len(chosen) < problem.per_submission:
-            shortfall[s.key] = problem.per_submission - len(chosen)
+        if len(chosen) < need:
+            shortfall[s.key] = need - len(chosen)
     pairs = rebalance(problem, reviewers, pairs)
     index = {s.key: i for i, s in enumerate(submissions)}
     pairs.sort(key=lambda p: (index[p[1]], position[p[0]]))

@@ -356,6 +356,26 @@ def test_peerview_mails_the_invitation_with_the_cover_letter(w: InviteWorld):
     assert w.iv.invitations(TINA, w.r.id)[0].sent
 
 
+def test_the_invitation_to_a_paid_round_states_the_fee_and_its_terms(w: InviteWorld):
+    paid = w.round(fee_cents=5000, fee_terms="Bank transfer within 30 days")
+    _, token = w.iv.invite(TINA, paid.id, "rita@x.fi", [w.work_by[SAM].id])
+    preview = w.iv.preview(token)
+    assert preview is not None
+    assert (preview.fee_cents, preview.fee_terms) == (5000, "Bank transfer within 30 days")
+    w.iv.send(TINA, paid.id, token, "")
+    body = w.mail.sent[-1][2]
+    assert "€50.00" in body and "Bank transfer within 30 days" in body
+    assert "peerview.it does not handle" in body
+
+
+def test_an_invitation_to_an_unpaid_round_says_nothing_about_money(w: InviteWorld):
+    _, token = w.iv.invite(TINA, w.r.id, "rita@x.fi")
+    preview = w.iv.preview(token)
+    assert preview is not None and preview.fee_cents is None
+    w.iv.send(TINA, w.r.id, token, "")
+    assert "€" not in w.mail.sent[-1][2]
+
+
 def test_the_cover_letter_is_optional_but_not_unlimited(w: InviteWorld):
     _, token = w.iv.invite(TINA, w.r.id, "rita@x.fi")
     with pytest.raises(InvalidInvitation):

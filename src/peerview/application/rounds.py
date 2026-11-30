@@ -35,6 +35,7 @@ from peerview.domain.rounds import (
     RoundStatus,
     TaskId,
     anonymity_policy,
+    clean_fee,
     clean_per_submission,
     release_rule,
     validate_window,
@@ -50,6 +51,7 @@ class TaskView:
     submission_title: str
     state: str  # "not started", "draft" or "submitted"
     own_work: bool = False  # the organizer's own: reviewers masked, no link (ADR 0029)
+    payable: bool = False  # a handed-in review of a paid round: it can be marked paid
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,9 @@ class MyTask:
     status: RoundStatus
     closes_at: datetime | None
     state: str = "not started"
+    fee_cents: int | None = None  # the round's reviews are paid (ADR 0030)
+    fee_terms: str = ""
+    paid_at: datetime | None = None  # the organizer marked this review paid
 
 
 PAIRABLE_ROLES = frozenset({Role.REVIEWER, Role.ORGANIZER})  # by hand, an organizer may review
@@ -163,6 +168,8 @@ class RoundsService:
         opens_at: datetime | None = None,
         closes_at: datetime | None = None,
         release_key: str = DEFAULT_RELEASE.value,
+        fee_cents: int | None = None,
+        fee_terms: str = "",
     ) -> ReviewRound:
         call = self._managed_call(actor, call_id)
         self._registry.get(strategy_key)  # UnknownStrategy for a bad key
@@ -170,6 +177,7 @@ class RoundsService:
         release_rule(release_key)
         validate_window(opens_at, closes_at)
         per = clean_per_submission(per_submission)
+        fee, terms = clean_fee(fee_cents, fee_terms)
         for _attempt in range(2):  # two organizers creating at once: take the next number
             number = max((r.number for r in self._repo.rounds_of_call(call.id)), default=0) + 1
             round_ = ReviewRound(
@@ -184,6 +192,8 @@ class RoundsService:
                 opens_at,
                 closes_at,
                 release_key,
+                fee_cents=fee,
+                fee_terms=terms,
             )
             try:
                 self._repo.add_round(round_)
@@ -203,12 +213,17 @@ class RoundsService:
         opens_at: datetime | None,
         closes_at: datetime | None,
         release_key: str | None = None,
+        fee_cents: int | None = None,
+        fee_terms: str = "",
     ) -> ReviewRound:
+        """The round's settings, all of them, as the form sends them: no fee means the
+        reviews are not paid."""
         round_, _ = self._managed_round(actor, round_id)
         self._registry.get(strategy_key)
         anonymity_policy(anonymity_key)
         release_rule(release_key or round_.release_key)
         validate_window(opens_at, closes_at)
+        fee, terms = clean_fee(fee_cents, fee_terms)
         updated = replace(
             round_,
             per_submission=clean_per_submission(per_submission),
@@ -217,6 +232,8 @@ class RoundsService:
             opens_at=opens_at,
             closes_at=closes_at,
             release_key=release_key or round_.release_key,
+            fee_cents=fee,
+            fee_terms=terms,
         )
         self._repo.update_round(updated)
         return updated
@@ -255,19 +272,24 @@ class RoundsService:
     def allocate(
         self, actor: UserId, round_id: RoundId, seed: int | None = None
     ) -> AllocationReport:
-        """Replace every task of the round with a fresh allocation by its strategy.
+        """Replace the tasks allocation made with a fresh allocation by the round's strategy.
 
         Authors are the reviewers (a Party is both), so in a group call groups review
-        groups and in an individual one people review people."""
+        groups and in an individual one people review people. Reviewers added by hand or by
+        invitation stay: their reviews count towards each submission's number, and nobody is
+        paired twice with the same work. So an outside reviewer may start before the authors
+        are allocated."""
         round_, call = self._managed_round(actor, round_id)
         strategy = self._registry.get(round_.strategy_key)
         if not strategy.automatic:
             raise InvalidRound("This round pairs reviewers by hand. Add tasks one by one.")
         if round_.status(self._now()) is RoundStatus.CLOSED:
             raise InvalidRound("This round has closed.")
-        self._refuse_if_reviewed(
-            round_.id, "Reviews have been written, so the pairs can no longer be replaced."
-        )
+        current = self._repo.tasks_of_round(round_.id)
+        kept = [t for t in current if t.manual]
+        replaced = {t.id for t in current if not t.manual}
+        if any(rv.task_id in replaced for rv in self._reviews.reviews_in_round(round_.id)):
+            raise InvalidRound("Reviews have been written, so the pairs can no longer be replaced.")
         submissions = self._repo_submissions(call)
         if not submissions:
             raise InvalidRound("There are no submissions to allocate yet.")
@@ -278,10 +300,15 @@ class RoundsService:
             for s in submissions
             if (slot := self._slot(s.author, groups)).people <= reviewers  # only reviewers review
         }
+        already: dict[str, int] = {}
+        for t in kept:
+            already[t.submission_id] = already.get(t.submission_id, 0) + 1
         problem = Problem(
             reviewers=list(authors.values()),
             submissions=[Slot(s.id, self._slot(s.author, groups).people) for s in submissions],
             per_submission=round_.per_submission,
+            existing=frozenset((party_key(t.reviewer), str(t.submission_id)) for t in kept),
+            already=already,
         )
         chosen = strategy.allocate(problem, self._seed() if seed is None else seed)
         by_id = {s.id: s for s in submissions}
@@ -299,7 +326,7 @@ class RoundsService:
             )
             for reviewer_key, sub_id in chosen.pairs
         ]
-        self._repo.replace_tasks(round_.id, tasks)
+        self._repo.replace_allocated_tasks(round_.id, tasks)
         gaps = [
             Gap(by_id[SubmissionId(k)].title, round_.per_submission - m)
             for k, m in chosen.shortfall.items()
@@ -370,6 +397,22 @@ class RoundsService:
             raise InvalidRound("This reviewer has already started a review.")
         self._repo.delete_task(task_id)
 
+    def mark_paid(self, actor: UserId, task_id: TaskId, *, paid: bool) -> ReviewTask:
+        """The organizer notes that she paid (or has not paid) a handed-in review of a paid
+        round. peerview.it handles no money; this is the organizer's note (ADR 0030)."""
+        task = self._repo.get_task(task_id)
+        if task is None:
+            raise NotFound
+        round_, _ = self._managed_round(actor, task.round_id)
+        if round_.fee_cents is None:
+            raise InvalidRound("The reviews of this round are not paid.")
+        review = self._reviews.review_of_task(task.id)
+        if review is None or not review.submitted:
+            raise InvalidRound("A review can be marked paid once it is handed in.")
+        at = self._now() if paid else None
+        self._repo.set_task_paid(task.id, at)
+        return replace(task, paid_at=at)
+
     # -- the reviewer's side ----------------------------------------------
 
     def my_tasks(self, actor: UserId, space_id: SpaceId) -> list[MyTask]:
@@ -407,6 +450,9 @@ class RoundsService:
                     status,
                     round_.closes_at,
                     state,
+                    round_.fee_cents,
+                    round_.fee_terms,
+                    task.paid_at,
                 )
             )
         far = datetime.max.replace(tzinfo=now.tzinfo)
@@ -467,16 +513,23 @@ class RoundsService:
             )
             labels.update({t.id: label for t, label in zip(mine, masked, strict=True)})
         started = {rv.task_id: rv for rv in self._reviews.reviews_in_round(round_.id)}
+
+        def state(t: ReviewTask) -> str:
+            if t.id not in started:
+                return "not started"
+            return "submitted" if started[t.id].submitted else "draft"
+
         views = [
             TaskView(
                 t,
                 labels[t.id],
                 names[submissions[t.submission_id].author],
                 submissions[t.submission_id].title,
-                "not started"
-                if t.id not in started
-                else ("submitted" if started[t.id].submitted else "draft"),
+                state(t),
                 t.submission_id in own,
+                round_.fee_cents is not None
+                and state(t) == "submitted"
+                and t.submission_id not in own,
             )
             for t in tasks
             if t.submission_id in submissions
