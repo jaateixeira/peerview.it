@@ -323,7 +323,8 @@ def test_a_review_needs_no_rubric_to_carry_comments(w: ReviewWorld):
     w.rub.attach(TINA, w.call.id, None)
     task = w.task_for(UserParty(SUE), SAM)
     assert w.rv.workspace(SUE, task.id).questions == []
-    assert w.rv.save(SUE, task.id, {}, 0, submit=True).submitted
+    w.rv.add_annotation(SUE, task.id, {}, "Clear overall.")
+    assert w.rv.save(SUE, task.id, {}, 1, submit=True).submitted
 
 
 # --- the round guards from M4 ------------------------------------------------------------------
@@ -353,3 +354,25 @@ def test_review_state_shows_in_the_round_and_my_tasks(w: ReviewWorld):
     assert state() == "draft" and w.rr.my_tasks(SUE, w.s.id)[0].state == "draft"
     w.rv.save(SUE, task.id, w.answers(), 1, submit=True)
     assert state() == "submitted"
+
+
+# --- work with no rubric: the comments are the review ------------------------------------------
+
+
+def test_a_review_of_work_with_no_rubric_is_handed_in_with_its_comments(w: ReviewWorld):
+    w.rub.attach(TINA, w.call.id, None)
+    handed_in = []
+    w.rv.when_handed_in(handed_in.append)
+    task = w.task_for(UserParty(SUE), SAM)
+    w.rv.add_annotation(SUE, task.id, {}, "Clear overall.")
+    review = w.rv.save(SUE, task.id, {}, 1, submit=True)
+    assert review.submitted and handed_in == [task]
+
+
+def test_a_review_with_no_rubric_needs_a_comment_before_it_is_handed_in(w: ReviewWorld):
+    w.rub.attach(TINA, w.call.id, None)
+    task = w.task_for(UserParty(SUE), SAM)
+    with pytest.raises(InvalidReview, match="comment"):
+        w.rv.save(SUE, task.id, {}, 0, submit=True)
+    assert w.review_repo.review_of_task(task.id) is None
+    w.rv.save(SUE, task.id, {}, 0)  # a draft with nothing in it is still fine

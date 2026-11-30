@@ -312,6 +312,9 @@ review_rounds = Table(
     Column("closes_at", DateTime(timezone=True), nullable=True),
     Column("release_key", String(32), nullable=False, server_default="complete_or_due"),
     Column("released_at", DateTime(timezone=True), nullable=True),
+    # paid reviews, terms only (ADR 0030): the fee per review in euro cents, and how it is paid
+    Column("fee_cents", Integer, nullable=True),
+    Column("fee_terms", String(300), nullable=False, server_default=""),
     ForeignKeyConstraint(["call_id", "org_id"], ["calls.id", "calls.org_id"], ondelete="CASCADE"),
     UniqueConstraint("id", "org_id", name="uq_review_rounds_id_org"),
     UniqueConstraint("call_id", "number", name="uq_review_rounds_number"),
@@ -346,6 +349,7 @@ review_tasks = Table(
     Column("submission_id", String(64), nullable=False),
     Column("revision_number", Integer, nullable=False),
     Column("manual", Boolean, nullable=False),
+    Column("paid_at", DateTime(timezone=True), nullable=True),  # marked paid (ADR 0030)
     ForeignKeyConstraint(
         ["round_id", "org_id"], ["review_rounds.id", "review_rounds.org_id"], ondelete="CASCADE"
     ),

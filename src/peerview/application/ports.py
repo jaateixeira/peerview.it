@@ -339,13 +339,18 @@ class RoundRepository(Protocol):
 
     def add_tasks(self, tasks: Sequence[ReviewTask]) -> None: ...
 
-    def replace_tasks(self, round_id: RoundId, tasks: Sequence[ReviewTask]) -> None:
-        """Atomically swap every task of the round for these."""
+    def replace_allocated_tasks(self, round_id: RoundId, tasks: Sequence[ReviewTask]) -> None:
+        """Atomically swap the tasks allocation made (not `manual`) for these. Tasks added by
+        hand or by invitation stay."""
         ...
 
     def get_task(self, task_id: TaskId) -> ReviewTask | None: ...
 
     def delete_task(self, task_id: TaskId) -> None: ...
+
+    def set_task_paid(self, task_id: TaskId, at: datetime | None) -> None:
+        """When the organizer marked the task's review paid, or None to take that back."""
+        ...
 
     def tasks_of_round(self, round_id: RoundId) -> list[ReviewTask]: ...
 

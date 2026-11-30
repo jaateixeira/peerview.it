@@ -221,7 +221,10 @@ class ReviewsService:
         submit: bool = False,
     ) -> Review:
         """Save a draft (or submit). Raises CriterionErrors for bad answers, InvalidReview for
-        missing required ones on submit, EditConflict if someone saved since you loaded."""
+        missing required ones on submit, EditConflict if someone saved since you loaded.
+
+        With no rubric questions, the comments on the work are the review: it is handed in
+        like any other, once it has at least one."""
         access = self._access(actor, task_id, write=True)
         existing = self._repo.review_of_task(task_id)
         clean, problems = self._check(access.call, answers)
@@ -232,6 +235,10 @@ class ReviewsService:
             missing = self._missing_required(access.call, clean)
             if missing:
                 raise InvalidReview("Answer the required questions: " + ", ".join(missing) + ".")
+            if not self._has_questions(access.call) and not (
+                existing and self._repo.annotations_of(existing.id)
+            ):
+                raise InvalidReview("Add at least one comment on the work before you submit.")
         review = self._store(actor, access, existing, clean, expected_version, final)
         if final and not (existing and existing.submitted):
             for listener in self._hand_in_listeners:
@@ -342,6 +349,9 @@ class ReviewsService:
             if value:
                 clean[c.id] = value
         return clean, problems
+
+    def _has_questions(self, call: Call) -> bool:
+        return call.rubric_id is not None and bool(self._rubrics.criteria_of(call.rubric_id))
 
     def _missing_required(self, call: Call, clean: Mapping[str, str]) -> list[str]:
         if call.rubric_id is None:

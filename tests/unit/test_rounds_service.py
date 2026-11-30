@@ -10,6 +10,7 @@ from peerview.application.artifacts import Upload
 from peerview.application.rounds import RoundsService
 from peerview.application.tenancy import Forbidden, NotFound
 from peerview.domain.party import GroupParty, UserParty
+from peerview.domain.reviews import Review, ReviewEdit, ReviewId
 from peerview.domain.rounds import InvalidRound, RoundStatus
 from peerview.plugins.allocation import ManualStrategy, RandomStrategy, RoundRobinStrategy
 from tests.unit.test_calls_service import PAT, SAM, SUE, TINA, CWorld
@@ -43,6 +44,14 @@ class RoundsWorld(CWorld):
         kw.setdefault("per_submission", 1)
         kw.setdefault("strategy_key", "round_robin")
         return self.rr.create_round(TINA, self.call.id, **kw)
+
+    def start_review(self, task, submitted=False):
+        """The reviewer writes something (and hands it in): the task now has a review."""
+        rid = ReviewId(f"rev-{task.id}")
+        self.review_repo.add_review(
+            Review(rid, task.org_id, task.space_id, task.round_id, task.id, submitted=submitted),
+            ReviewEdit(rid, 1, TINA, self.clock()),
+        )
 
     def pairs(self, round_id):
         view = self.rr.round_view(TINA, round_id)
@@ -185,6 +194,47 @@ def test_allocating_again_replaces_the_tasks(w: RoundsWorld):
     assert len(w.rr.round_view(TINA, r.id).tasks) == 3
 
 
+def test_allocation_keeps_reviewers_added_by_hand_or_invited_and_counts_them(w: RoundsWorld):
+    subs = w.work(SAM, SUE, PAT)
+    r = w.round(per_submission=1)
+    w.rr.add_task(TINA, r.id, subs[SAM].id, UserParty(TINA))  # as an invited reviewer would be
+    report = w.rr.allocate(TINA, r.id, seed=1)
+    assert report.created == 2 and not report.gaps
+    pairs = w.pairs(r.id)
+    assert len(pairs) == 3 and ("Tina", "sam essay") in pairs
+    assert [title for _, title in pairs].count("sam essay") == 1
+    w.rr.allocate(TINA, r.id, seed=2)  # again: the kept reviewer stays
+    assert ("Tina", "sam essay") in w.pairs(r.id) and len(w.pairs(r.id)) == 3
+
+
+def test_allocation_never_pairs_a_kept_reviewer_with_the_same_work_again(w: RoundsWorld):
+    subs = w.work(SAM, SUE, PAT)
+    r = w.round(per_submission=2)
+    w.rr.add_task(TINA, r.id, subs[SAM].id, UserParty(SUE))
+    for seed in range(5):
+        w.rr.allocate(TINA, r.id, seed=seed)
+        pairs = [(t.reviewer_label, t.submission_title) for t in w.rr.round_view(TINA, r.id).tasks]
+        assert len(pairs) == len(set(pairs))
+        assert [title for _, title in pairs].count("sam essay") == 2
+
+
+def test_a_review_by_a_kept_reviewer_does_not_stop_allocation(w: RoundsWorld):
+    subs = w.work(SAM, SUE, PAT)
+    r = w.round(per_submission=1)
+    w.start_review(w.rr.add_task(TINA, r.id, subs[SAM].id, UserParty(TINA)))
+    w.rr.allocate(TINA, r.id, seed=1)
+    assert len(w.rr.round_view(TINA, r.id).tasks) == 3
+
+
+def test_allocation_stops_once_an_allocated_reviewer_has_started(w: RoundsWorld):
+    w.work(SAM, SUE, PAT)
+    r = w.round()
+    w.rr.allocate(TINA, r.id, seed=1)
+    w.start_review(w.rr.round_view(TINA, r.id).tasks[0].task)
+    with pytest.raises(InvalidRound, match="Reviews have been written"):
+        w.rr.allocate(TINA, r.id, seed=2)
+
+
 def test_allocation_needs_submissions_and_an_automatic_strategy_and_an_unclosed_round(
     w: RoundsWorld,
 ):
@@ -288,6 +338,70 @@ def test_students_cannot_remove_tasks(w: RoundsWorld):
         w.rr.remove_task(SUE, task.id)
     with pytest.raises(NotFound):
         w.rr.remove_task(BOB, task.id)
+
+
+# --- paid reviews, terms only (ADR 0030) --------------------------------------------------------
+
+
+def test_an_organizer_states_a_fee_per_review_and_can_change_or_drop_it(w: RoundsWorld):
+    r = w.round(fee_cents=5000, fee_terms="Bank transfer within 30 days")
+    assert (r.fee_cents, r.fee_terms) == (5000, "Bank transfer within 30 days")
+    assert w.rr.round_view(TINA, r.id).round.fee_cents == 5000
+
+    def update(fee_cents=None):
+        return w.rr.update_round(
+            TINA,
+            r.id,
+            per_submission=1,
+            strategy_key="round_robin",
+            anonymity_key="reviewers_hidden",
+            opens_at=None,
+            closes_at=None,
+            fee_cents=fee_cents,
+        )
+
+    assert update(4990).fee_cents == 4990
+    dropped = update()
+    assert (dropped.fee_cents, dropped.fee_terms) == (None, "")
+    with pytest.raises(InvalidRound):
+        w.round(fee_cents=0)
+    with pytest.raises(InvalidRound):
+        w.round(fee_terms="Terms but no fee")
+
+
+def test_reviewers_of_a_paid_round_see_the_fee_and_when_they_were_paid(w: RoundsWorld):
+    subs = w.work(SAM, SUE)
+    r = w.round(strategy_key="manual", fee_cents=5000, fee_terms="Bank transfer")
+    task = w.rr.add_task(TINA, r.id, subs[SAM].id, UserParty(SUE))
+    [mine] = w.rr.my_tasks(SUE, w.s.id)
+    assert (mine.fee_cents, mine.fee_terms, mine.paid_at) == (5000, "Bank transfer", None)
+    w.start_review(task, submitted=True)
+    w.rr.mark_paid(TINA, task.id, paid=True)
+    assert w.rr.my_tasks(SUE, w.s.id)[0].paid_at == w.clock()
+    [row] = w.rr.round_view(TINA, r.id).tasks
+    assert row.task.paid_at == w.clock() and row.payable
+    w.rr.mark_paid(TINA, task.id, paid=False)
+    assert w.rr.round_view(TINA, r.id).tasks[0].task.paid_at is None
+
+
+def test_only_an_organizer_marks_a_handed_in_review_of_a_paid_round_as_paid(w: RoundsWorld):
+    subs = w.work(SAM, SUE)
+    paid = w.round(strategy_key="manual", fee_cents=5000)
+    task = w.rr.add_task(TINA, paid.id, subs[SAM].id, UserParty(SUE))
+    assert not w.rr.round_view(TINA, paid.id).tasks[0].payable
+    with pytest.raises(InvalidRound, match="handed in"):
+        w.rr.mark_paid(TINA, task.id, paid=True)
+    w.start_review(task, submitted=True)
+    with pytest.raises(Forbidden):
+        w.rr.mark_paid(SUE, task.id, paid=True)
+    with pytest.raises(NotFound):
+        w.rr.mark_paid(BOB, task.id, paid=True)
+    unpaid = w.round(strategy_key="manual")
+    other = w.rr.add_task(TINA, unpaid.id, subs[SUE].id, UserParty(SAM))
+    w.start_review(other, submitted=True)
+    with pytest.raises(InvalidRound, match="not paid"):
+        w.rr.mark_paid(TINA, other.id, paid=True)
+    assert w.rr.my_tasks(SAM, w.s.id)[0].fee_cents is None
 
 
 # --- what reviewers see ------------------------------------------------------------------------

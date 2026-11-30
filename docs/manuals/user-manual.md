@@ -80,10 +80,10 @@ Use the hosted site. Sign-up asks for the minimum. Students and reviewers never 
 1. **Create a space** and invite members by link. Tick the roles the link gives: organizer, author, reviewer (a participant is usually author and reviewer). Change a member's roles later on the space page. Form groups if groups submit or review. (M1)
 2. **Call for authors:** title, instructions, accepted type (text, PDF or web page), deadline, and who may submit: public or protected. Publish, copy the link and send it. For a protected call, create a link with a token for each group you invite; you can revoke it and send a new one. Anyone who opens the link and verifies their email becomes an author in the space, so give a large public call a space of its own. (M2, MA)
 3. **Build a rubric:** criteria with a scale (numeric, levels with descriptions, yes/no, free text) and optional weights. Rubrics are reusable. (M3)
-4. **Configure the round:** opening and closing time, anonymity, reviews per submission, allocation (random, round-robin or manual), and when authors see the reviews (**Authors see the reviews**). (M4, ADR 0028)
-5. **Allocate.** peerview.it never allocates a party its own work or its own group's work, and balances the load. Adjust by hand if needed. (M4)
+4. **Configure the round:** opening and closing time, anonymity, reviews per submission, allocation (random, round-robin or manual), and when authors see the reviews (**Authors see the reviews**). (M4, ADR 0028) If you pay reviewers, give the **Fee per review** in euros and the **Payment terms**; reviewers see them before they start. You pay them yourself: peerview.it does not handle the money. (ADR 0030)
+5. **Allocate.** peerview.it never allocates a party its own work or its own group's work, and balances the load. Adjust by hand if needed. Reviewers you added by hand or invited stay when you allocate, and count toward each work's number of reviews, so you can invite outside reviewers before or after allocating. (M4, ADR 0031)
 6. **Call for reviewers:** on the round page, choose **Invite a reviewer by email**, tick the work they should review (optional) and create the invitation. peerview.it then shows the personal link (shown once) and asks whether it should email it. If you say yes, write a short cover letter that goes above the link; the mail is sent in your name, so your own email must be verified, and each invitation is mailed once. Or copy the link and send it yourself. Reviewers may be members of the space or outsiders. You can revoke a link until it is used. Each invitation counts toward your sharing limit. (MA)
-7. **Follow progress:** who has submitted, who has reviewed. (M5)
+7. **Follow progress:** who has submitted, who has reviewed. In a paid round, press **Mark paid** on a review once it is handed in and you have paid; the reviewer sees the mark. (M5, ADR 0030)
 8. **Release feedback.** By default authors see a work's reviews when every review is in, or at the due time, whichever comes first. You can choose *as each review is handed in* or *when an organizer releases them* instead, and press **Show authors the reviews now** on the round page at any time. Released feedback stays released, and each author gets one email per round. On a work's **Reviews received** page you see every review handed in, with reviewers' names, before authors do. (ADR 0028)
 9. **Further rounds:** authors revise; the next round targets the new revision, and reviewers see the earlier reviews and the author's response. (M6)
 10. **Export scores** as CSV, for example for the Moodle gradebook. (M7)
@@ -102,8 +102,10 @@ In Moodle, paste the space or call link into the course. Launch from Moodle with
 2. The work is on the left, criteria on the right.
 3. Select text to pin a comment to it, or write a comment about the whole work. A web page opens in a new tab; comment on it as a whole. (Comments pinned to an area of a PDF page come later.)
 4. Score each criterion; descriptions of the levels are shown beside it.
-5. Everything saves automatically. Submit when done. If you reviewed without an account, peerview.it then offers **Join peerview.it**: choose a password to keep your reviews and to ask for reviews of your own work. It is free for reviewers.
+5. Everything saves automatically. Submit when done. If the work has no rubric, your comments are your review: write at least one, then press **Submit review**. (ADR 0031) If you reviewed without an account, peerview.it then offers **Join peerview.it**: choose a password to keep your reviews and to ask for reviews of your own work. It is free for reviewers.
 6. In a reviewing group, all members edit one shared review; each edit is recorded.
+
+If the round's reviews are paid, the invitation and your card in **My reviews** show the fee and the terms, and later when the organizer marked your review paid. The organizer pays you directly. (ADR 0030)
 
 The review page says who wrote the work, or "By Anonymous author" when the round hides authors. If the work is a PDF, peerview.it gives you a copy without the names in its properties and comments. (ADR 0028)
 

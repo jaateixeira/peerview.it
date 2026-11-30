@@ -201,7 +201,8 @@ def test_every_member_of_an_author_group_reads_and_hears(w: FeedbackWorld):
         TINA, call.id, per_submission=1, strategy_key="manual", release_key="each"
     )
     task = w.rr.add_task(TINA, r.id, work.id, UserParty(PAT))
-    w.rv.save(PAT, task.id, {}, 0, submit=True)
+    w.rv.add_annotation(PAT, task.id, {}, "A clear plan.")  # no rubric: the comment is the review
+    w.rv.save(PAT, task.id, {}, 1, submit=True)
     for member in (SAM, SUE):
         assert w.fb.feedback(member, work.id).rounds[0].released
     assert {m[0] for m in w.outbox.sent} == {"sam@x.fi", "sue@x.fi"}

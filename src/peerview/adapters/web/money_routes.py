@@ -26,7 +26,7 @@ from peerview.application.credits import CreditsService
 from peerview.domain.ai_models import estimate, tokens_for
 from peerview.domain.identity import User
 
-LEGAL_UPDATED = "20 November 2026"
+LEGAL_UPDATED = "30 November 2026"
 ESSAY_CHARS = 30_000  # about 5,000 words: the example on the pricing page
 MAX_NOTIFICATION_BYTES = 1_000_000
 BUYER_TERMS = "https://www.paddle.com/legal/buyer-terms"
