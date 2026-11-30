@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -85,6 +86,22 @@ select, .inline input[type=text] { font: inherit; padding: var(--space-1) var(--
 .workspace-artifact { overflow: auto; max-height: 85vh; }
 .artifact-text { white-space: pre-wrap; word-break: break-word; font: inherit; margin: 0; }
 .artifact-pdf { width: 100%; min-height: 70vh; }
+/* PDF pages drawn with PDF.js and the comments pinned to them (ADR 0032) */
+.pdf-pages { display: flex; flex-direction: column; gap: var(--space-3); }
+.pdf-page { margin: 0; }
+.pdf-page figcaption { font-size: 0.875rem; color: var(--color-ink-soft); margin-top: var(--space-1); }
+.pdf-sheet { position: relative; width: 100%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); }
+.pdf-sheet canvas { display: block; width: 100%; height: 100%; }
+.pdf-pins { position: absolute; inset: 0; }
+.pdf-markable { cursor: crosshair; touch-action: none; }
+.pdf-pin { position: absolute; border: 2px solid var(--color-accent); background: rgb(255 200 0 / 0.15);
+  text-decoration: none; }
+.pdf-pin-page { background: none; border-width: 3px; }
+.pdf-pin .pin-number { position: absolute; top: -0.7em; left: -0.7em; font-size: 0.8rem; }
+.pdf-pending { border-style: dashed; }
+.pin-number { display: inline-block; min-width: 1.4em; text-align: center; border-radius: 0.7em;
+  background: var(--color-accent); color: var(--color-accent-ink); font-weight: 700; }
+.pdf-open { margin-top: var(--space-2); }
 .quote { border-left: 3px solid var(--color-ink-soft); margin: 0; padding-left: var(--space-2);
   color: var(--color-ink-soft); }
 .criterion { border: 0; padding: 0; margin: 0 0 var(--space-3); }

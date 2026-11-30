@@ -50,6 +50,18 @@ class ArtifactType(Protocol):
 
 
 @runtime_checkable
+class NamesPlaces(Protocol):
+    """An artifact type whose pinned comments have a place to name, such as a page of a PDF
+    (ADR 0032). Pages that show comments say where each one is, and may draw the work with
+    its pins."""
+
+    def place_of(self, selector: Mapping[str, str]) -> str:
+        """Where a comment is pinned, in a few words ("Page 3, marked area"); "" for a comment
+        on the whole work."""
+        ...
+
+
+@runtime_checkable
 class NamesItself(Protocol):
     """An artifact type whose content has a name to offer as a title (a web page's title)."""
 

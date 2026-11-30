@@ -160,7 +160,13 @@ def build_reviews_router(*, reviews: ReviewsService, kit: WebKit) -> APIRouter:
         if form is None:
             return kit.forbidden()
         user = current_user(request)
-        selector = {k: kit.text(form, k) for k in ("quote", "start", "end")}
+        # Where the comment is pinned: whatever the work's type sends (a quote and its place in
+        # a text, an area of a PDF page); the type's plugin checks it and keeps what it needs.
+        selector = {
+            k: v[:1000]
+            for k, v in list(form.items())[:20]
+            if k not in ("csrf", "body") and isinstance(v, str)
+        }
         try:
             await run(
                 reviews.add_annotation, user.id, TaskId(task_id), selector, kit.text(form, "body")

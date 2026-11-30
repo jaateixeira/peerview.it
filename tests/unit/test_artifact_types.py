@@ -60,7 +60,7 @@ def test_bad_pdfs_are_refused(content, message):
 def test_pdf_render_escapes_the_url():
     a = PdfArtifact().ingest(Upload(content=PDF))
     html = PdfArtifact().render_html(a, '/raw?"><script>')
-    assert "<script>" not in html and "application/pdf" in html
+    assert "<script>" not in html and 'data-pdf="/raw?&quot;&gt;&lt;script&gt;"' in html
 
 
 def test_registry_lookup_listing_and_duplicates():
@@ -99,9 +99,9 @@ def test_text_selectors_count_characters_not_bytes():
     assert text.check_selector(a, {"quote": "wörld", "start": "8", "end": "13"})["start"] == "8"
 
 
-def test_pdf_has_no_annotations_yet():
+def test_pdf_comments_are_pinned_to_page_areas_not_quotes():
     pdf = PdfArtifact()
     a = pdf.ingest(Upload(content=b"%PDF-1.7\n%%EOF\n", filename="a.pdf"))
-    assert pdf.annotation_kind == ""
+    assert pdf.annotation_kind == "pdf_area"  # the rest is in test_pdf_pins.py (ADR 0032)
     with pytest.raises(ArtifactError):
         pdf.check_selector(a, {"quote": "a", "start": "0", "end": "1"})

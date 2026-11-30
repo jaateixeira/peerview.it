@@ -93,14 +93,14 @@ In Moodle, paste the space or call link into the course. Launch from Moodle with
 ## 6. Author (M2, M6)
 
 1. Open the call link you were sent (public or protected), verify your email, press **Join and submit**, and submit your text, PDF or the address of your web page. In a group, one member submits for all.
-2. When feedback is released, peerview.it emails you. Open **Feedback received** on the space page (or **Reviews received** on your work) to read each review: the answers per criterion and the comments with the passage they are about. Reviewers appear as "Reviewer A", "Reviewer B" unless the round shows their names. Drafts never reach you. (ADR 0028)
+2. When feedback is released, peerview.it emails you. Open **Feedback received** on the space page (or **Reviews received** on your work) to read each review: the answers per criterion and the comments with the passage they are about. For a PDF, each comment says its page; press **Show the comments on the pages** to see them numbered on your PDF. (ADR 0032) Reviewers appear as "Reviewer A", "Reviewer B" unless the round shows their names. Drafts never reach you. (ADR 0028)
 3. Write a response to each review. If there is another round, submit a revision. (M6 step 2)
 
 ## 7. Reviewer (M5)
 
 1. Open your invitation link, type your name if you like and press **Start reviewing**. You need no account. If the address already has a peerview.it account, log in with it instead. Open the same link again to come back to your reviews. (MA, ADR 0020) Each task is a card with its deadline.
 2. The work is on the left, criteria on the right.
-3. Select text to pin a comment to it, or write a comment about the whole work. A web page opens in a new tab; comment on it as a whole. (Comments pinned to an area of a PDF page come later.)
+3. Select text to pin a comment to it, or write a comment about the whole work. On a PDF, drag a box over part of a page, or press **Comment on page N** for the whole page; each comment gets a number, shown on the page. **Open the PDF** shows it in your browser's own viewer instead. A web page opens in a new tab; comment on it as a whole. (ADR 0032)
 4. Score each criterion; descriptions of the levels are shown beside it.
 5. Everything saves automatically. Submit when done. If the work has no rubric, your comments are your review: write at least one, then press **Submit review**. (ADR 0031) If you reviewed without an account, peerview.it then offers **Join peerview.it**: choose a password to keep your reviews and to ask for reviews of your own work. It is free for reviewers.
 6. In a reviewing group, all members edit one shared review; each edit is recorded.

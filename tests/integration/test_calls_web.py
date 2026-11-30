@@ -102,7 +102,7 @@ def test_pdf_calls_take_files_and_reject_everything_else():
     ok = upload(PDF)
     assert ok.status_code == 303
     sub = ok.headers["location"]
-    assert "<object" in sam.get(sub).text
+    assert "data-pdf=" in sam.get(sub).text  # drawn with PDF.js (ADR 0032)
     raw = sam.get(f"{sub}/revisions/1/raw")
     assert raw.content == PDF and raw.headers["content-type"] == "application/pdf"
     assert raw.headers["x-content-type-options"] == "nosniff"

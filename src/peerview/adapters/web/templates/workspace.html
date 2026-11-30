@@ -77,9 +77,10 @@
         {% endif %}
         <ul class="list">
           {% for a in ws.annotations %}
-          {% set place = a.annotation.selector.quote or "the whole work" %}
-          <li>
+          {% set place = a.annotation.selector.quote or a.place or "the whole work" %}
+          <li id="comment-{{ loop.index }}" {% if a.place %}data-pin="{{ a.annotation.selector | tojson | forceescape }}" data-pin-label="{{ loop.index }}"{% endif %}>
             {% if a.annotation.selector.quote %}<blockquote class="quote">{{ a.annotation.selector.quote }}</blockquote>
+            {% elif a.place %}<p class="quote"><small><span class="pin-number">{{ loop.index }}</span> {{ a.place }}</small></p>
             {% else %}<p class="quote"><small>About the whole work</small></p>{% endif %}
             <p>{{ a.annotation.body }} <small>by {{ a.author_label }}</small></p>
             {% if a.can_delete %}

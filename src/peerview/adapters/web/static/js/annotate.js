@@ -27,6 +27,7 @@ document.addEventListener("click", (event) => {
   for (const id of ["comment-quote", "comment-start", "comment-end"]) {
     document.getElementById(id).value = "";
   }
-  document.getElementById("comment-selected").textContent = WHOLE;
+  const said = document.getElementById("comment-selected");
+  said.textContent = said.dataset.hint || WHOLE; // the PDF viewer sets its own hint
   event.target.closest("#comment-unpin").hidden = true;
 });
