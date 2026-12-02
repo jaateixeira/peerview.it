@@ -40,6 +40,7 @@ from peerview.application.credits import CreditsService
 from peerview.application.criteria import CriterionRegistry
 from peerview.application.feedback import FeedbackService
 from peerview.application.invitations import InvitationsService
+from peerview.application.organize import OrganizeService
 from peerview.application.ports import MailError
 from peerview.application.prepared_requests import PreparedRequestsService
 from peerview.application.quick_review import QuickReviewService
@@ -262,6 +263,7 @@ def make_harness(
         prepared=PreparedRequestsService(
             prepared_repo, lambda: secrets.token_urlsafe(32), clock
         ),
+        organize=OrganizeService(tenancy, calls, users, clock),
         ai=ai if with_ai else None,
         credits=credits,
         feedback=feedback,

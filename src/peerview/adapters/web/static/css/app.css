@@ -90,6 +90,19 @@ main { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto;
 .cta { display: grid; gap: var(--space-2); justify-items: start; margin: 0 0 var(--space-5); }
 .hero .card { margin-top: var(--space-6); }
 
+/* two ways to start, each with its drawing (ADR 0034) */
+.choices { display: grid; gap: var(--space-3); max-width: 920px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.choices .card { max-width: none; margin-top: 0; display: flex; flex-direction: column;
+  gap: var(--space-2); }
+.choice h2 { margin: var(--space-2) 0 0; font-size: var(--text-h2); }
+.choice p { margin: 0; }
+.choice .cta { margin: auto 0 0; padding-top: var(--space-3); }
+.drawing { display: block; width: 100%; max-width: 260px; height: auto; color: var(--color-ink); }
+.drawing .ink { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round;
+  stroke-linejoin: round; }
+.drawing .mark { fill: var(--color-accent); }
+
 /* ---- surfaces ---- */
 .card { background: var(--color-surface); border: 1px solid var(--color-line);
   border-radius: var(--radius-m); padding: var(--space-4); box-shadow: var(--shadow-card);
@@ -316,6 +329,17 @@ details.card { border-top: 1px solid var(--color-line); }
 .criterion > label:hover, .level:hover { border-color: var(--color-ink); }
 .criterion > label:has(:checked), .level:has(:checked) { background: var(--color-accent-soft);
   border-color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-ink); }
+
+/* a few choices in a form, each with a line of explanation (ADR 0034) */
+.options { display: grid; gap: var(--space-2); }
+.options > label { display: grid; grid-template-columns: auto 1fr; column-gap: 10px;
+  align-items: baseline; cursor: pointer; padding: 10px var(--space-3); font-weight: 400;
+  border: 1px solid var(--color-line-strong); border-radius: var(--radius-s);
+  background: var(--color-surface); }
+.options > label:has(:checked) { background: var(--color-accent-soft);
+  border-color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-ink); }
+.next-steps { margin: 0; padding-left: 1.3em; display: grid; gap: var(--space-2); }
+.done .card h2 { margin-bottom: var(--space-2); }
 .criterion:disabled > label, .criterion:disabled .level { cursor: default; }
 .criteria > li > details { display: inline-block; vertical-align: top; max-width: 100%; }
 .criteria > li > details[open] { display: block; }

@@ -52,8 +52,8 @@ def test_the_form_offers_ai_reviews_and_a_way_for_organizers() -> None:
     h, client = organizer()
     page = client.get(NEW).text
     assert "Feedback from AI models too?" in page and "Yes, suggest AI models" in page
-    assert 'href="/spaces">Start here</a>' in page
-    assert 'href="/signup?next=%2Fspaces">Start here' in h.new_client().get(NEW).text
+    assert 'href="/organize">Start here</a>' in page  # Organize a review (ADR 0034)
+    assert 'href="/organize">Start here</a>' in h.new_client().get(NEW).text
     without = make_harness(with_ai=False).new_client().get(NEW).text
     assert "Feedback from AI models too?" not in without
 

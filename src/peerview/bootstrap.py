@@ -55,6 +55,7 @@ from peerview.application.credits import CreditsService
 from peerview.application.criteria import CriterionRegistry
 from peerview.application.feedback import FeedbackService
 from peerview.application.invitations import InvitationsService
+from peerview.application.organize import OrganizeService
 from peerview.application.ports import Mailer
 from peerview.application.prepared_requests import PreparedRequestsService
 from peerview.application.quick_review import QuickReviewService
@@ -271,6 +272,7 @@ def create_app() -> FastAPI:
             lambda: secrets.token_urlsafe(32),
             lambda: datetime.now(UTC),
         ),
+        organize=OrganizeService(tenancy, calls, users, lambda: datetime.now(UTC)),
         version=_version(),
         ai=ai,
         credits=credits,
