@@ -1,4 +1,4 @@
-/* Look and feel: paper, ink and one highlighter (ADR 0032). Serif headings, a sans made to
+/* Look and feel: paper, ink and one highlighter (ADR 0033). Serif headings, a sans made to
    be easy to read, hairlines in place of shadows. Raw values live in tokens.css. */
 
 *, *::before, *::after { box-sizing: border-box; }

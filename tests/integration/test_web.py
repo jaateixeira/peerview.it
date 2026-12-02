@@ -77,7 +77,7 @@ def _stylesheets() -> dict[str, str]:
 def test_every_font_the_stylesheets_name_is_served_from_this_site():
     urls = [u for css in _stylesheets().values() for u in re.findall(r"url\(([^)]+)\)", css)]
     fonts = [u.strip("\"'") for u in urls if ".woff2" in u]
-    assert fonts, "the look and feel uses self-hosted fonts (ADR 0032)"
+    assert fonts, "the look and feel uses self-hosted fonts (ADR 0033)"
     for url in fonts:
         assert url.startswith("../fonts/"), url
         served = client.get("/static/" + url.removeprefix("../"))

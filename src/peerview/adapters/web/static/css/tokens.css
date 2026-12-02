@@ -1,5 +1,5 @@
 /* Design tokens: the only place raw colours, spacing, typefaces and type sizes are defined.
-   Look and feel: an editor's desk. Paper, ink and one highlighter (ADR 0032). */
+   Look and feel: an editor's desk. Paper, ink and one highlighter (ADR 0033). */
 
 /* Typefaces are served from this site (static/fonts, SIL Open Font License 1.1).
    Each file loads only when a page uses its style and its range of characters. */

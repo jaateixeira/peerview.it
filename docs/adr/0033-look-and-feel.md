@@ -1,4 +1,4 @@
-# 0032. Look and feel: paper, ink and one highlighter
+# 0033. Look and feel: paper, ink and one highlighter
 
 Status: accepted (2026-12-01)
 

@@ -192,7 +192,7 @@ The core never imports a plugin; it asks the registry. Plugin API is marked *uns
 
 ## 4. Design & UX
 
-- **Look and feel:** an editor's desk: paper, ink and one highlighter yellow; serif headings (Newsreader), a sans drawn to be easy to read (Atkinson Hyperlegible Next), hairlines in place of shadows, generous whitespace, quick feedback. Own palette, name and assets, nothing copied ([ADR 0032](adr/0032-look-and-feel.md)).
+- **Look and feel:** an editor's desk: paper, ink and one highlighter yellow; serif headings (Newsreader), a sans drawn to be easy to read (Atkinson Hyperlegible Next), hairlines in place of shadows, generous whitespace, quick feedback. Own palette, name and assets, nothing copied ([ADR 0033](adr/0033-look-and-feel.md)).
 - Design tokens (colour, spacing, radius, type scale) in one CSS file. Light and dark from the start.
 - Key screens: space dashboard · "My reviews to do" (card per task, progress) · review workspace (artifact left, criteria + comments right, autosave) · "Feedback I received" · organizer setup wizard (call → rubric → round → allocate → release).
 - Friendly by default (important for students, equally good for colleagues): friendly microcopy, rubric descriptors shown inline, "sentence starters" for constructive feedback, clear anonymity badge ("Your name is hidden").
