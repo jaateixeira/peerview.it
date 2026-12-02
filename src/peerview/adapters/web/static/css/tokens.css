@@ -60,6 +60,7 @@
   --color-ink-soft: #565d61;
   --color-line: #d6d9d6;
   --color-line-strong: #868d90;
+  --color-page: #ffffff; /* a PDF page under review: white in light and in dark */
 
   /* the highlighter: always carries dark ink, in light and in dark */
   --color-accent: #ffe433;
