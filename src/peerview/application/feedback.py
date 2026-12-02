@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 
+from peerview.application.artifacts import ArtifactRegistry, NamesPlaces
 from peerview.application.criteria import CriterionRegistry, UnknownCriterionType, answer_text
 from peerview.application.identity_mask import IdentityMask
 from peerview.application.ports import (
@@ -50,10 +51,14 @@ class AnswerView:
 
 @dataclass(frozen=True)
 class NoteView:
-    """A comment from the review: pinned to a passage (`quote`) or about the whole work."""
+    """A comment from the review: pinned to a passage (`quote`), to a place the work's type
+    names (`place`, such as "Page 3", ADR 0032), or about the whole work."""
 
     quote: str
     body: str
+    place: str = ""
+    pin: dict[str, str] | None = None  # where to draw it on the work shown with the round
+    number: int | None = None  # its number on that drawing
 
 
 @dataclass(frozen=True)
@@ -61,6 +66,7 @@ class ReceivedReview:
     reviewer_label: str  # through the IdentityMask
     answers: list[AnswerView]
     notes: list[NoteView]
+    revision_number: int = 1  # the revision the reviewer was given
 
 
 @dataclass(frozen=True)
@@ -71,6 +77,7 @@ class RoundFeedback:
     expected: int
     reviews: list[ReceivedReview]  # for authors, only once released
     rule_label: str
+    work_html: str = ""  # the reviewed work with its numbered pins, when comments have places
 
 
 @dataclass(frozen=True)
@@ -115,6 +122,7 @@ class FeedbackService:
         mailer: Mailer,
         base_url: str,
         clock: Callable[[], datetime],
+        artifacts: ArtifactRegistry | None = None,
     ) -> None:
         self._rounds = rounds_repo
         self._reviews = reviews_repo
@@ -125,6 +133,7 @@ class FeedbackService:
         self._users = users
         self._criteria = criteria
         self._mailer = mailer
+        self._artifacts = artifacts  # names the places of pinned comments (ADR 0032)
         self._base_url = base_url.rstrip("/")
         self._now = clock
         self._mask = IdentityMask(users, tenancy_repo)
@@ -151,14 +160,17 @@ class FeedbackService:
             if not standing.tasks:
                 continue
             shown = organizer or standing.released
+            received = self._received(round_, call, standing, viewer) if shown else []
+            received, work_html = self._pins(submission, call, received)
             rounds.append(
                 RoundFeedback(
                     round_,
                     standing.released,
                     len(standing.reviews),
                     len(standing.tasks),
-                    self._received(round_, call, standing, viewer) if shown else [],
+                    received,
                     RELEASE_OPTIONS[round_.release_key],
+                    work_html,
                 )
             )
         return FeedbackView(submission, call, self._mask.name(submission.author), organizer, rounds)
@@ -259,15 +271,55 @@ class FeedbackService:
             [t.reviewer for t in standing.tasks], policy, viewer, revealed=revealed
         )
         criteria = self._rubrics.criteria_of(call.rubric_id) if call.rubric_id else []
+        places = self._places(call)
         result: list[ReceivedReview] = []
         for task, label in zip(standing.tasks, labels, strict=True):
             review = standing.reviews.get(task.id)
             if review is None:
                 continue
             result.append(
-                ReceivedReview(label, self._answers(criteria, review), self._notes(review))
+                ReceivedReview(
+                    label,
+                    self._answers(criteria, review),
+                    self._notes(review, places),
+                    task.revision_number,
+                )
             )
         return result
+
+    def _places(self, call: Call) -> NamesPlaces | None:
+        kind = self._artifacts.get(call.artifact_type) if self._artifacts else None
+        return kind if isinstance(kind, NamesPlaces) else None
+
+    def _pins(
+        self, submission: Submission, call: Call, received: list[ReceivedReview]
+    ) -> tuple[list[ReceivedReview], str]:
+        """Number the comments pinned to places, and show the reviewed revision with them.
+        If a round's reviewers were given different revisions, the latest is shown and the
+        others' comments keep only the name of their place."""
+        pinned = [r.revision_number for r in received if any(n.pin for n in r.notes)]
+        if not pinned or self._artifacts is None:
+            return received, ""
+        shown = max(pinned)
+        revision = self._calls.get_revision(submission.id, shown)
+        if revision is None:
+            return received, ""
+        number = 0
+        numbered: list[ReceivedReview] = []
+        for r in received:
+            notes: list[NoteView] = []
+            for n in r.notes:
+                if n.pin is None:
+                    notes.append(n)
+                elif r.revision_number != shown:
+                    notes.append(replace(n, pin=None))
+                else:
+                    number += 1
+                    notes.append(replace(n, number=number))
+            numbered.append(replace(r, notes=notes))
+        kind = self._artifacts.get(call.artifact_type)
+        raw = f"/submissions/{submission.id}/revisions/{shown}/raw"
+        return numbered, kind.render_html(revision.artifact, raw)
 
     def _answers(self, criteria: list[Criterion], review: Review) -> list[AnswerView]:
         shown: list[AnswerView] = []
@@ -290,11 +342,16 @@ class FeedbackService:
             )
         return shown
 
-    def _notes(self, review: Review) -> list[NoteView]:
-        return [
-            NoteView("" if a.kind == WHOLE_WORK else a.selector.get("quote", ""), a.body)
-            for a in self._reviews.annotations_of(review.id)
-        ]
+    def _notes(self, review: Review, places: NamesPlaces | None = None) -> list[NoteView]:
+        notes: list[NoteView] = []
+        for a in self._reviews.annotations_of(review.id):
+            if a.kind == WHOLE_WORK:
+                notes.append(NoteView("", a.body))
+                continue
+            place = places.place_of(a.selector) if places else ""
+            pin = dict(a.selector) if place else None
+            notes.append(NoteView(a.selector.get("quote", ""), a.body, place, pin))
+        return notes
 
     def _notify(self, submission: Submission, call: Call, round_: ReviewRound) -> None:
         link = f"{self._base_url}/submissions/{submission.id}/feedback"

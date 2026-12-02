@@ -11,6 +11,7 @@ from peerview.application.artifacts import (
     ArtifactError,
     ArtifactRegistry,
     ArtifactType,
+    NamesPlaces,
     anonymous_copy,
 )
 from peerview.application.criteria import CriterionError, CriterionRegistry
@@ -61,6 +62,7 @@ class AnnotationView:
     annotation: Annotation
     author_label: str
     can_delete: bool
+    place: str = ""  # where it is pinned, when the type names places ("Page 3", ADR 0032)
 
 
 @dataclass(frozen=True)
@@ -419,8 +421,15 @@ class ReviewsService:
     ) -> list[AnnotationView]:
         found = self._repo.annotations_of(review.id)
         names = self._names([a.created_by for a in found])
+        kind = self._artifacts.get(access.call.artifact_type)
         return [
-            AnnotationView(a, names.get(a.created_by, "Unknown"), access.can_edit) for a in found
+            AnnotationView(
+                a,
+                names.get(a.created_by, "Unknown"),
+                access.can_edit,
+                kind.place_of(a.selector) if isinstance(kind, NamesPlaces) else "",
+            )
+            for a in found
         ]
 
     def _trail(self, review: Review) -> list[EditView]:

@@ -20,6 +20,7 @@ from peerview.plugins.criteria import (
 from peerview.plugins.pdf import PdfArtifact
 from peerview.plugins.text import TextArtifact
 from tests.unit.test_calls_service import PAT, SAM, SUE, TINA
+from tests.unit.test_reading_text import pdf_with_text
 from tests.unit.test_rounds_service import RoundsWorld
 from tests.unit.test_tenancy_service import ALICE, AVA, BOB, ZED
 
@@ -306,17 +307,25 @@ def test_a_comment_can_be_about_the_whole_work(w: ReviewWorld):
     ]
 
 
-def test_pdf_work_cannot_be_annotated_yet(w: ReviewWorld):
+def test_pdf_work_takes_comments_pinned_to_areas_of_its_pages(w: ReviewWorld):
     pdf_call = w.c.create_call(TINA, w.s.id, title="Paper", artifact_type="pdf", published=True)
-    sub = w.c.submit(SAM, pdf_call.id, title="P", upload=Upload(content=b"%PDF-1.7\n%%EOF\n"))
+    work = pdf_with_text("Page one", "Page two")
+    sub = w.c.submit(SAM, pdf_call.id, title="P", upload=Upload(content=work, filename="p.pdf"))
     rnd = w.rr.create_round(TINA, pdf_call.id, per_submission=1, strategy_key="manual")
     task = w.rr.add_task(TINA, rnd.id, sub.id, UserParty(SUE))
     ws = w.rv.workspace(SUE, task.id)
-    assert not ws.annotatable and "application/pdf" in ws.artifact_html
+    assert ws.annotatable and "data-pdf=" in ws.artifact_html
+    area = {"page": "2", "x": "0.1", "y": "0.2", "w": "0.3", "h": "0.1"}
+    pinned = w.rv.add_annotation(SUE, task.id, area, "This paragraph repeats page one.")
+    assert pinned.kind == "pdf_area" and pinned.selector["page"] == "2"
+    whole = w.rv.add_annotation(SUE, task.id, {}, "A clear paper.")
+    assert whole.kind == WHOLE_WORK
+    places = [a.place for a in w.rv.workspace(SUE, task.id).annotations]
+    assert places == ["Page 2, marked area", ""]
     with pytest.raises(InvalidReview):
-        w.rv.add_annotation(SUE, task.id, {"quote": "a", "start": "0", "end": "1"}, "x")
-    whole = w.rv.add_annotation(SUE, task.id, {}, "The argument holds.")  # about the whole PDF
-    assert whole.kind == WHOLE_WORK and w.rv.workspace(SUE, task.id).annotations
+        w.rv.add_annotation(SUE, task.id, {**area, "page": "3"}, "No such page")
+    with pytest.raises(InvalidReview):
+        w.rv.add_annotation(SUE, task.id, {"quote": "a", "start": "0", "end": "1"}, "A quote")
 
 
 def test_a_review_needs_no_rubric_to_carry_comments(w: ReviewWorld):

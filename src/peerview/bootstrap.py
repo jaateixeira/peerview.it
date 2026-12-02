@@ -191,6 +191,7 @@ def create_app() -> FastAPI:
         mailer,
         settings.base_url,
         lambda: datetime.now(UTC),
+        artifacts=registry,  # names where comments are pinned (ADR 0032)
     )
     reviews.when_handed_in(feedback.handed_in)
     ai = None

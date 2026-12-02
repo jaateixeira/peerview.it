@@ -236,7 +236,7 @@ def make_harness(
     )
     feedback = FeedbackService(
         round_repo, review_repo, call_repo, rubric_repo, tenancy, tenancy_repo, users, criteria,
-        outbox, base_url, clock,
+        outbox, base_url, clock, artifacts=artifacts,
     )  # fmt: skip
     reviews.when_handed_in(feedback.handed_in)
     quick = QuickReviewService(tenancy, calls, rounds, invitations, artifacts, users, clock)

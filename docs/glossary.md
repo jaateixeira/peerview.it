@@ -94,7 +94,7 @@ An **Auditor** (Deferred) will audit the review process: read-only over reviews,
 | **Changeset size** | Size of a code change. | Deferred | | Code-review plugin, year 2. |
 | **Entry criteria** / **reviewability** | When a Submission may be reviewed. | Core (partial) | `Call.published`, `Call.closes_at` | A Call must be published, and a Submission needs at least one Revision. |
 | **Finding** | A single issue a reviewer raises. | Avoid as a type | | Use **Annotation** (located) or an **Answer** to a criterion (general). *Review item* is avoided for the same reason: it could mean either. |
-| **Annotation** | A comment on one Revision: pinned to a place, with a selector defined by the artifact type (quote and offsets for text, page and rectangle for PDF), or about the whole work, with no selector (`kind = "whole"`, every artifact type, ADR 0022). | Core (text, whole work), Planned (M5b, PDF places) | `Annotation`, `WHOLE_WORK` | |
+| **Annotation** | A comment on one Revision: pinned to a place, with a selector defined by the artifact type (quote and offsets for text; page and area, as fractions of the page, for PDF, ADR 0032), or about the whole work, with no selector (`kind = "whole"`, every artifact type, ADR 0022). Where it is pinned is named by the type (`NamesPlaces.place_of`: *Page 3, marked area*) and shown as a numbered **pin** on the page. | Core | `Annotation`, `WHOLE_WORK`, `pdf_area` | Not *highlight* or *sticky note*; *pin* is the drawn mark, not the comment. |
 
 ## 4. Standards and instruments (source section C)
 

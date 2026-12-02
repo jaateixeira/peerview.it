@@ -14,6 +14,7 @@ from peerview.domain.identity import Email
 from peerview.domain.party import GroupParty, UserParty
 from tests.unit.test_calls_service import PAT, SAM, SUE, TINA
 from tests.unit.test_invitations_service import Outbox
+from tests.unit.test_reading_text import pdf_with_text
 from tests.unit.test_reviews_service import ReviewWorld
 from tests.unit.test_tenancy_service import AVA, BOB, ZED
 
@@ -40,6 +41,7 @@ class FeedbackWorld(ReviewWorld):
             self.outbox,
             BASE,
             self.clock,
+            artifacts=self.rv._artifacts,
         )
         self.rv.when_handed_in(self.fb.handed_in)
 
@@ -247,3 +249,55 @@ def test_groups_review_under_pseudonyms_too(w: FeedbackWorld):
     task = w.rr.add_task(TINA, r.id, w.subs[SAM].id, GroupParty(group.id))
     w.rv.save(PAT, task.id, w.answers(), 0, submit=True)
     assert w.sam_feedback().reviews[0].reviewer_label == "Reviewer A"
+
+
+# --- comments pinned to areas of PDF pages (ADR 0032) -------------------------------------------
+
+
+def test_authors_see_where_on_their_pdf_each_comment_is_pinned(w: FeedbackWorld):
+    pdf_call = w.c.create_call(TINA, w.s.id, title="Paper", artifact_type="pdf", published=True)
+    work = w.c.submit(
+        SAM, pdf_call.id, title="P", upload=Upload(content=pdf_with_text("One", "Two"))
+    )
+    r = w.rr.create_round(TINA, pdf_call.id, per_submission=1, strategy_key="manual")
+    task = w.rr.add_task(TINA, r.id, work.id, UserParty(SUE))
+    area = {"page": "2", "x": "0.1", "y": "0.2", "w": "0.3", "h": "0.1"}
+    w.rv.add_annotation(SUE, task.id, area, "This repeats page one.")
+    w.rv.add_annotation(SUE, task.id, {}, "Clear overall.")
+    w.rv.add_annotation(
+        SUE, task.id, {**area, "page": "1", "x": "0", "y": "0", "w": "1", "h": "1"}, "Busy page."
+    )
+    w.rv.save(SUE, task.id, w.answers(), 1, submit=True)
+
+    [round_] = w.fb.feedback(SAM, work.id).rounds
+    [review] = round_.reviews
+    assert [(n.place, n.number) for n in review.notes] == [
+        ("Page 2, marked area", 1),
+        ("", None),
+        ("Page 1", 2),
+    ]
+    assert review.notes[0].pin == {
+        "page": "2",
+        "x": "0.1000",
+        "y": "0.2000",
+        "w": "0.3000",
+        "h": "0.1000",
+    }
+    assert f'data-pdf="/submissions/{work.id}/revisions/1/raw"' in round_.work_html
+
+
+def test_text_work_shows_quotes_and_no_drawing(w: FeedbackWorld):
+    r = w.new_round(release_key="each")
+    (task,) = w.assign(r, SAM, SUE)
+    revision = w.c._repo.get_revision(w.subs[SAM].id, 1)
+    assert revision is not None
+    text = revision.artifact.content.decode()
+    word = text.split()[0]
+    start = text.index(word)
+    w.rv.add_annotation(
+        SUE, task.id, {"quote": word, "start": str(start), "end": str(start + len(word))}, "Why?"
+    )
+    w.hand_in(SUE, task)
+    [review] = w.sam_feedback().reviews
+    assert [(n.quote, n.place, n.pin) for n in review.notes] == [(word, "", None)]
+    assert w.sam_feedback().work_html == ""
