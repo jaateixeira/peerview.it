@@ -174,7 +174,7 @@ Dependency rule: `adapters → application → domain`. Never the reverse.
 | DB | SQLAlchemy 2.0 + Alembic; PostgreSQL is the only supported production database; SQLite for local development and fast tests | Easy contributor setup, one production stack |
 | Cache | **Valkey** for the hottest reads (the signed-in user on every request); an in-process cache when none is configured; a down cache behaves as empty (ADR 0012) | Fast entry into the system without making the cache a dependency |
 | Logs and console | **loguru** (levels TRACE to ERROR, standard logging captured) and **rich** (startup panel) | Debuggable in development, readable for operators |
-| Frontend | Jinja2 + HTMX + a little Alpine.js; hand-written CSS with design tokens (no Node build) | Lightning fast, zero JS toolchain for contributors |
+| Frontend | Jinja2 + HTMX + a little Alpine.js; hand-written CSS with design tokens and self-hosted fonts (no Node build) | Lightning fast, zero JS toolchain for contributors |
 | PDF | PDF.js for rendering; annotation layer in our own small JS module | Mature, open source |
 | Text annotation | Server stores selectors; small JS captures the selection | Keeps JS minimal |
 | Plugins | `pluggy` + Python entry points (`peerview.plugins`) | Standard, proven (pytest uses it) |
@@ -192,7 +192,7 @@ The core never imports a plugin; it asks the registry. Plugin API is marked *uns
 
 ## 4. Design & UX
 
-- **Look and feel:** inspired by Mentimeter's feel (big friendly type, generous whitespace, rounded cards, one strong accent colour, quick animated feedback). Own palette, name and assets, nothing copied.
+- **Look and feel:** an editor's desk: paper, ink and one highlighter yellow; serif headings (Newsreader), a sans drawn to be easy to read (Atkinson Hyperlegible Next), hairlines in place of shadows, generous whitespace, quick feedback. Own palette, name and assets, nothing copied ([ADR 0033](adr/0033-look-and-feel.md)).
 - Design tokens (colour, spacing, radius, type scale) in one CSS file. Light and dark from the start.
 - Key screens: space dashboard · "My reviews to do" (card per task, progress) · review workspace (artifact left, criteria + comments right, autosave) · "Feedback I received" · organizer setup wizard (call → rubric → round → allocate → release).
 - Friendly by default (important for students, equally good for colleagues): friendly microcopy, rubric descriptors shown inline, "sentence starters" for constructive feedback, clear anonymity badge ("Your name is hidden").
