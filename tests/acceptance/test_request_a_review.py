@@ -58,6 +58,9 @@ class RequestReviewPage:
         )
 
     def type_reviewers(self, text: str) -> None:
+        # The live check listens only once HTMX has settled the page it swapped in, a moment
+        # after the form shows. Typing before that is lost, which no person is fast enough for.
+        expect(self.page.locator("body")).not_to_have_class(re.compile(r"\bhtmx-settling\b"))
         self.page.get_by_label("Email addresses").fill(text)
 
     def import_list(self, name: str, content: bytes, mime: str) -> None:

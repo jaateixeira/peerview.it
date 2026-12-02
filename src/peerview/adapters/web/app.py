@@ -31,6 +31,7 @@ from peerview.adapters.web.kit import WebKit
 from peerview.adapters.web.limits import RateLimiter
 from peerview.adapters.web.mcp_routes import build_mcp_router
 from peerview.adapters.web.money_routes import Seller, build_money_router, paddle_checkout
+from peerview.adapters.web.organize_routes import build_organize_router
 from peerview.adapters.web.pages_routes import build_pages_router
 from peerview.adapters.web.quick_review_routes import build_quick_review_router
 from peerview.adapters.web.reviews_routes import build_reviews_router
@@ -48,6 +49,7 @@ from peerview.application.invitations import (
     InvitationsService,
     WrongEmail,
 )
+from peerview.application.organize import OrganizeService
 from peerview.application.prepared_requests import PreparedRequestsService
 from peerview.application.quick_review import QuickReviewService
 from peerview.application.reviews import ReviewsService
@@ -109,6 +111,7 @@ def build_app(
     *,
     pages: PageChecker,
     prepared: PreparedRequestsService,
+    organize: OrganizeService,
     version: str = "dev",
     ai: AiReviewsService | None = None,
     credits: CreditsService | None = None,
@@ -224,6 +227,7 @@ def build_app(
             ai=ai,
         )
     )
+    app.include_router(build_organize_router(organize=organize, calls=calls, kit=kit))
     if ai is not None:
         app.include_router(
             build_ai_router(ai=ai, kit=kit, visitors=RateLimiter(20, 600))  # per client address

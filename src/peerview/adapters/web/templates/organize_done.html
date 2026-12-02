@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="stack done">
+  <h1>Your call is open</h1>
+  <p class="lead">“{{ done.title }}” is ready for authors to submit their work.</p>
+
+  <div class="card">
+    <h2>Send this to the authors</h2>
+    {% if link and done.access.value == 'public' %}
+    <p>Anyone who has this address can join and submit. It is not listed anywhere.</p>
+    <input class="link-box" readonly value="{{ link }}" aria-label="Address of the call for authors"
+      onfocus="this.select()">
+    {% elif link %}
+    <p class="notice" role="status">Copy this link now. It is shown only once. You can make
+      another, or withdraw this one, on the call's page.</p>
+    <input class="link-box" readonly value="{{ link }}" aria-label="Link to the call for authors"
+      onfocus="this.select()">
+    {% else %}
+    <p class="notice" role="status">The call has no link yet. {{ done.link_problem }}</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>What happens next</h2>
+    <ol class="next-steps">
+      <li><strong>Authors submit.</strong> They open your link, create an account and submit
+        their work. You see it arrive on <a href="/calls/{{ done.call_id }}">the call's page</a>.</li>
+      <li><strong>You open a review round.</strong> Choose how many reviews each submission
+        gets and who writes them: the authors review each other, or you invite reviewers by
+        email. A rubric is optional.</li>
+      <li><strong>Authors read their reviews</strong> when the round releases them.</li>
+    </ol>
+  </div>
+
+  <p class="actions">
+    <a class="btn" href="/calls/{{ done.call_id }}">Open the call</a>
+    <a class="btn btn-secondary" href="/calls/{{ done.call_id }}/rounds">Set up the review round</a>
+    <a href="/spaces/{{ done.space_id }}">Open the review space</a>
+  </p>
+</section>
+{% endblock %}

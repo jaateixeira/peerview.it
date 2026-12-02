@@ -39,7 +39,7 @@ An auditor, who checks how reviews were done, is planned for later.
 
 ### The quickest start: Request a review
 
-Press **Request a review** on the home page. One page asks for three things. You can fill it in before you have an account: when you press **Send it out**, peerview.it keeps your request and asks you to log in or create an account, then shows it to you again, as you left it, to send. A file you chose is kept for one hour, then deleted. (ADR 0024)
+The home page offers two ways to start. Under **Get feedback on my work**, press **Request a review**. One page asks for three things. You can fill it in before you have an account: when you press **Send it out**, peerview.it keeps your request and asks you to log in or create an account, then shows it to you again, as you left it, to send. A file you chose is kept for one hour, then deleted. (ADR 0024)
 
 1. **The work.** Choose a PDF or a text file (`.txt`, `.md`), give the address of a web page, or paste the text. The title comes from the file name or the page's title if you leave it empty. Other kinds of file are not reviewed yet: save them as a PDF.
 
@@ -52,7 +52,23 @@ peerview.it makes the review space, the call, the round and one personal invitat
 
 AI reviews arrive within minutes on your work's page, under **AI reviews**, and peerview.it emails you. Only you and the organizers of the review space see them; your reviewers never do. You can ask more models there later. AI models make mistakes: weigh their review as one reader's view.
 
-Organizing a peer review of work that other people will submit? Follow **Start here** at the top of the page.
+Organizing a peer review of work that other people will submit? Follow **Start here** at the top of the page, or see the next section.
+
+### For a group: Organize a review
+
+Under **Run a review for a group** on the home page, press **Organize a review** (ADR 0034). You sign up or log in first. One page asks:
+
+1. **What you ask for.** A title the authors will see, instructions if you like, the kind of work (text, PDF or web page) and, if you want one, the time the call closes.
+2. **Who may submit.** *Only people with my link* gives a link with a token, which you can withdraw and replace. *Anyone who has the address* gives a plain address that is easy to post. Neither is listed anywhere.
+3. **Who it is for,** the first time only: any group, or a class at a school. This sets the words on your pages.
+
+Press **Create the call for authors**. peerview.it makes the review space and the call, and shows the link to send. A link with a token is shown once: copy it. Then:
+
+- authors open the link, create an account and submit their work;
+- you open a review round on the call's page (section 5): the authors review each other, or you invite reviewers by email;
+- authors read their reviews when the round releases them.
+
+If you already hold the works yourself, request a review for each one for now.
 
 ### From your AI assistant
 
@@ -63,6 +79,7 @@ Your AI assistant can prepare the request for you. Connect it to peerview.it's M
 | Way | For | Milestone |
 |---|---|---|
 | **Request a review** | You want feedback on a file from a few people, now | MQ |
+| **Organize a review** | Several people submit work through your link, then it is reviewed | MQ |
 | **Share a link** | One person wants feedback on one piece of work | M2 |
 | **Organize a round** | Many people review each other, with rules | M1 to M6 |
 

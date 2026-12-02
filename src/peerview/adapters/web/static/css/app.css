@@ -2,6 +2,7 @@
    be easy to read, hairlines in place of shadows. Raw values live in tokens.css. */
 
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; min-height: 100vh; display: flex; flex-direction: column;
@@ -88,6 +89,19 @@ main { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto;
   max-width: 34em; margin: 0 0 var(--space-5); }
 .cta { display: grid; gap: var(--space-2); justify-items: start; margin: 0 0 var(--space-5); }
 .hero .card { margin-top: var(--space-6); }
+
+/* two ways to start, each with its drawing (ADR 0034) */
+.choices { display: grid; gap: var(--space-3); max-width: 920px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.choices .card { max-width: none; margin-top: 0; display: flex; flex-direction: column;
+  gap: var(--space-2); }
+.choice h2 { margin: var(--space-2) 0 0; font-size: var(--text-h2); }
+.choice p { margin: 0; }
+.choice .cta { margin: auto 0 0; padding-top: var(--space-3); }
+.drawing { display: block; width: 100%; max-width: 260px; height: auto; color: var(--color-ink); }
+.drawing .ink { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round;
+  stroke-linejoin: round; }
+.drawing .mark { fill: var(--color-accent); }
 
 /* ---- surfaces ---- */
 .card { background: var(--color-surface); border: 1px solid var(--color-line);
@@ -265,6 +279,31 @@ details.card { border-top: 1px solid var(--color-line); }
 .card.artifact { padding: var(--space-5); }
 .artifact-pdf { width: 100%; min-height: 70vh; border: 1px solid var(--color-line);
   border-radius: var(--radius-s); }
+/* PDF pages drawn with PDF.js and the comments pinned to them (ADR 0032). A page is white
+   paper in light and in dark; a pin is a highlighter mark on it, with an ink edge so that it
+   shows on white. */
+.pdf-pages { display: flex; flex-direction: column; gap: var(--space-4); }
+.pdf-page { margin: 0; }
+.pdf-page figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+  font-size: var(--text-small); color: var(--color-ink-soft); margin-top: var(--space-2); }
+.pdf-sheet { position: relative; width: 100%; background: var(--color-page);
+  border: 1px solid var(--color-line-strong); }
+.pdf-sheet canvas { display: block; width: 100%; height: 100%; }
+.pdf-pins { position: absolute; inset: 0; }
+.pdf-markable { cursor: crosshair; touch-action: none; }
+.pdf-pin, .pdf-pin:hover { position: absolute; text-decoration: none;
+  border: 1.5px solid var(--color-accent-ink);
+  background: color-mix(in srgb, var(--color-accent) 38%, transparent); }
+.pdf-pin:hover { background: color-mix(in srgb, var(--color-accent) 60%, transparent); }
+.pdf-pin-page, .pdf-pin-page:hover { background: none; border: 3px solid var(--color-accent);
+  outline: 1px solid var(--color-accent-ink); outline-offset: -4px; }
+.pdf-pending { border-style: dashed; }
+.pin-number { display: inline-block; min-width: 1.5em; padding: 0 .3em; text-align: center;
+  border-radius: var(--radius-tag); background: var(--color-accent);
+  color: var(--color-accent-ink); font: 600 .8125rem/1.5 var(--font-mono);
+  font-style: normal; box-shadow: 0 0 0 1px var(--color-accent-ink); }
+.pdf-pin .pin-number { position: absolute; top: -.8em; left: -.8em; }
+.pdf-open { margin-top: var(--space-2); font-size: var(--text-small); }
 .quote { border-left: 3px solid var(--color-accent); margin: 0; padding: 2px 0 2px 12px;
   font: italic 400 1.0625rem/1.5 var(--font-serif); color: var(--color-ink-soft); }
 .quote small { font: normal var(--text-small)/1.5 var(--font-sans); }
@@ -290,6 +329,17 @@ details.card { border-top: 1px solid var(--color-line); }
 .criterion > label:hover, .level:hover { border-color: var(--color-ink); }
 .criterion > label:has(:checked), .level:has(:checked) { background: var(--color-accent-soft);
   border-color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-ink); }
+
+/* a few choices in a form, each with a line of explanation (ADR 0034) */
+.options { display: grid; gap: var(--space-2); }
+.options > label { display: grid; grid-template-columns: auto 1fr; column-gap: 10px;
+  align-items: baseline; cursor: pointer; padding: 10px var(--space-3); font-weight: 400;
+  border: 1px solid var(--color-line-strong); border-radius: var(--radius-s);
+  background: var(--color-surface); }
+.options > label:has(:checked) { background: var(--color-accent-soft);
+  border-color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-ink); }
+.next-steps { margin: 0; padding-left: 1.3em; display: grid; gap: var(--space-2); }
+.done .card h2 { margin-bottom: var(--space-2); }
 .criterion:disabled > label, .criterion:disabled .level { cursor: default; }
 .criteria > li > details { display: inline-block; vertical-align: top; max-width: 100%; }
 .criteria > li > details[open] { display: block; }

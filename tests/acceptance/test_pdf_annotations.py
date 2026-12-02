@@ -28,7 +28,9 @@ class PdfReviewPage:
     def mark(self, number: int, left: float, top: float, right: float, bottom: float) -> None:
         """Drag a box over a page, from (left, top) to (right, bottom), as fractions."""
         sheet = self.sheet(number)
-        sheet.scroll_into_view_if_needed()
+        # A page can be taller than the pane it scrolls in: bring its top into view, since
+        # the box is dragged from there.
+        sheet.evaluate("el => el.scrollIntoView({block: 'start'})")
         expect(sheet).to_have_attribute("data-drawn", "1")
         box = sheet.locator(".pdf-pins").bounding_box()
         assert box
