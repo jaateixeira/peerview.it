@@ -6,7 +6,7 @@
 Goal: lightning-fast, accessible UI, low contributor barrier, no JS build chain.
 
 ## Decision
-Jinja2 templates return pages and fragments; HTMX swaps them. htmx is vendored (no CDN). Styling is hand-written CSS driven by design tokens; system font stack.
+Jinja2 templates return pages and fragments; HTMX swaps them. htmx is vendored (no CDN). Styling is hand-written CSS driven by design tokens; system font stack. (The font choice was replaced by [ADR 0033](0033-look-and-feel.md): self-hosted typefaces.)
 
 ## Consequences
 Tiny JS payload, no Node toolchain. Rich widgets (PDF annotation) are isolated JS modules loaded only where needed.
