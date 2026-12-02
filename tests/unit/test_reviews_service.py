@@ -3,22 +3,22 @@ from itertools import count
 
 import pytest
 
-from previewit.adapters.persistence.memory_rubrics import InMemoryRubricRepository
-from previewit.application.artifacts import ArtifactRegistry, Upload
-from previewit.application.criteria import CriterionRegistry
-from previewit.application.reviews import AnswerErrors, ReviewsService
-from previewit.application.rubrics import RubricsService
-from previewit.application.tenancy import Forbidden, NotFound
-from previewit.domain.party import GroupParty, UserParty
-from previewit.domain.reviews import EditConflict, InvalidReview, ReviewClosed
-from previewit.plugins.criteria import (
+from peerview.adapters.persistence.memory_rubrics import InMemoryRubricRepository
+from peerview.application.artifacts import ArtifactRegistry, Upload
+from peerview.application.criteria import CriterionRegistry
+from peerview.application.reviews import AnswerErrors, ReviewsService
+from peerview.application.rubrics import RubricsService
+from peerview.application.tenancy import Forbidden, NotFound
+from peerview.domain.party import GroupParty, UserParty
+from peerview.domain.reviews import WHOLE_WORK, EditConflict, InvalidReview, ReviewClosed
+from peerview.plugins.criteria import (
     LevelsCriterion,
     NumericCriterion,
     TextCriterion,
     YesNoCriterion,
 )
-from previewit.plugins.pdf import PdfArtifact
-from previewit.plugins.text import TextArtifact
+from peerview.plugins.pdf import PdfArtifact
+from peerview.plugins.text import TextArtifact
 from tests.unit.test_calls_service import PAT, SAM, SUE, TINA
 from tests.unit.test_rounds_service import RoundsWorld
 from tests.unit.test_tenancy_service import ALICE, AVA, BOB, ZED
@@ -269,7 +269,7 @@ def test_bad_selectors_and_comments_are_refused(w: ReviewWorld):
     task = w.task_for(UserParty(SUE), SAM)
     good = selector("Hello", "ell")
     for bad in (
-        {},
+        {"quote": "ell"},  # pinned, but not to a place
         {**good, "quote": "xyz"},  # not what is at that place
         {**good, "start": "4", "end": "2"},
         {**good, "end": "99"},
@@ -295,6 +295,17 @@ def test_a_group_mate_can_delete_a_comment_but_nobody_else(gw):
         w.rv.delete_annotation(SUE, task.id, a.id)
 
 
+def test_a_comment_can_be_about_the_whole_work(w: ReviewWorld):
+    task = w.task_for(UserParty(SUE), SAM)
+    for nothing_selected in ({}, {"quote": "", "start": "", "end": ""}):
+        a = w.rv.add_annotation(SUE, task.id, nothing_selected, "Clear overall.")
+        assert a.kind == WHOLE_WORK and a.selector == {}
+    assert [v.annotation.body for v in w.rv.workspace(SUE, task.id).annotations] == [
+        "Clear overall.",
+        "Clear overall.",
+    ]
+
+
 def test_pdf_work_cannot_be_annotated_yet(w: ReviewWorld):
     pdf_call = w.c.create_call(TINA, w.s.id, title="Paper", artifact_type="pdf", published=True)
     sub = w.c.submit(SAM, pdf_call.id, title="P", upload=Upload(content=b"%PDF-1.7\n%%EOF\n"))
@@ -304,13 +315,16 @@ def test_pdf_work_cannot_be_annotated_yet(w: ReviewWorld):
     assert not ws.annotatable and "application/pdf" in ws.artifact_html
     with pytest.raises(InvalidReview):
         w.rv.add_annotation(SUE, task.id, {"quote": "a", "start": "0", "end": "1"}, "x")
+    whole = w.rv.add_annotation(SUE, task.id, {}, "The argument holds.")  # about the whole PDF
+    assert whole.kind == WHOLE_WORK and w.rv.workspace(SUE, task.id).annotations
 
 
 def test_a_review_needs_no_rubric_to_carry_comments(w: ReviewWorld):
     w.rub.attach(TINA, w.call.id, None)
     task = w.task_for(UserParty(SUE), SAM)
     assert w.rv.workspace(SUE, task.id).questions == []
-    assert w.rv.save(SUE, task.id, {}, 0, submit=True).submitted
+    w.rv.add_annotation(SUE, task.id, {}, "Clear overall.")
+    assert w.rv.save(SUE, task.id, {}, 1, submit=True).submitted
 
 
 # --- the round guards from M4 ------------------------------------------------------------------
@@ -320,7 +334,7 @@ def test_a_round_with_reviews_cannot_be_reallocated_or_deleted(w: ReviewWorld):
     task = w.task_for(UserParty(SUE), SAM)
     rnd = w._round
     w.rv.save(SUE, task.id, w.answers(), 0)
-    from previewit.domain.rounds import InvalidRound
+    from peerview.domain.rounds import InvalidRound
 
     with pytest.raises(InvalidRound):
         w.rr.delete_round(TINA, rnd.id)
@@ -340,3 +354,25 @@ def test_review_state_shows_in_the_round_and_my_tasks(w: ReviewWorld):
     assert state() == "draft" and w.rr.my_tasks(SUE, w.s.id)[0].state == "draft"
     w.rv.save(SUE, task.id, w.answers(), 1, submit=True)
     assert state() == "submitted"
+
+
+# --- work with no rubric: the comments are the review ------------------------------------------
+
+
+def test_a_review_of_work_with_no_rubric_is_handed_in_with_its_comments(w: ReviewWorld):
+    w.rub.attach(TINA, w.call.id, None)
+    handed_in = []
+    w.rv.when_handed_in(handed_in.append)
+    task = w.task_for(UserParty(SUE), SAM)
+    w.rv.add_annotation(SUE, task.id, {}, "Clear overall.")
+    review = w.rv.save(SUE, task.id, {}, 1, submit=True)
+    assert review.submitted and handed_in == [task]
+
+
+def test_a_review_with_no_rubric_needs_a_comment_before_it_is_handed_in(w: ReviewWorld):
+    w.rub.attach(TINA, w.call.id, None)
+    task = w.task_for(UserParty(SUE), SAM)
+    with pytest.raises(InvalidReview, match="comment"):
+        w.rv.save(SUE, task.id, {}, 0, submit=True)
+    assert w.review_repo.review_of_task(task.id) is None
+    w.rv.save(SUE, task.id, {}, 0)  # a draft with nothing in it is still fine

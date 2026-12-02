@@ -1,21 +1,24 @@
 """Request a review in one step (ADR 0018): space, file and invitations, then send."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
-from previewit.application.artifacts import ArtifactError, Upload
-from previewit.application.ports import MailError
-from previewit.application.quick_review import (
+from peerview.application.artifacts import ArtifactError, Upload
+from peerview.application.ports import MailError
+from peerview.application.quick_review import (
     InvalidReviewRequest,
     QuickReviewService,
     ReviewRequest,
 )
-from previewit.application.tenancy import VerificationRequired
-from previewit.domain.identity import Email, User, UserId
-from previewit.domain.tenancy import OrgRole, Role
+from peerview.application.tenancy import VerificationRequired
+from peerview.domain.identity import Email, User, UserId
+from peerview.domain.tenancy import OrgRole, Role
+from peerview.plugins.webpage import WebPageArtifact
 from tests.unit.test_invitations_service import InviteWorld, Outbox
 from tests.unit.test_tenancy_service import ALICE
+from tests.unit.test_webpage_plugin import ESSAY, FakePageChecker
 
 QUINN = UserId("quinn")  # signed up a minute ago: no organization, verified email
 PDF = b"%PDF-1.4\n%fake but starts like a PDF\n"
@@ -23,8 +26,11 @@ ANA, BO, CY = (Email(f"{n}@x.fi") for n in ("ana", "bo", "cy"))
 
 
 class QuickWorld(InviteWorld):
-    def __init__(self, *args, quinn_verified=True, **kw):
+    def __init__(self, *args, quinn_verified=True, web_pages=True, **kw):
         super().__init__(*args, **kw)
+        self.pages = FakePageChecker({ESSAY.address: ESSAY})
+        if web_pages:
+            self.c._artifacts.register(WebPageArtifact(self.pages))
         quinn = User(QUINN, "Quinn", Email("quinn@x.fi"), quinn_verified, frozenset(), False)
         self.users.add_user(quinn, None)
         self.q = QuickReviewService(
@@ -77,7 +83,31 @@ def test_files_that_are_neither_pdf_nor_text_are_refused_before_anything_is_made
     assert w.t.my_organizations(QUINN) == []
 
 
-def test_previewit_mails_every_reviewer_with_the_cover_letter(w: QuickWorld):
+def test_a_web_page_is_checked_and_named_after_its_title(w: QuickWorld):
+    page = Upload(url="example.org/essay")
+    done = w.q.request_review(QUINN, w.request(title="", upload=page, send_emails=False))
+    assert w.c.call_view(QUINN, done.call_id).call.artifact_type == "webpage"
+    assert w.t.space_view(QUINN, done.space_id).space.name == ESSAY.title
+    assert set(w.pages.checked) == {ESSAY.address}
+    mine = w.q.request_review(QUINN, w.request(title="Read this", upload=page, send_emails=False))
+    assert w.t.space_view(QUINN, mine.space_id).space.name == "Read this"  # a title given wins
+
+
+def test_a_page_reviewers_could_not_open_is_refused_before_anything_is_made(w: QuickWorld):
+    w.pages.pages["https://example.org/private"] = "The page asks for a login."
+    for address in ("https://example.org/private", "http://10.1.2.3/", "nowhere.example/x"):
+        with pytest.raises(ArtifactError):
+            w.q.request_review(QUINN, w.request(upload=Upload(url=address), send_emails=False))
+    assert w.t.my_organizations(QUINN) == []
+
+
+def test_without_the_web_page_type_an_address_is_refused():
+    w = QuickWorld(web_pages=False)
+    with pytest.raises(ArtifactError, match="does not review web pages"):
+        w.q.request_review(QUINN, w.request(upload=Upload(url=ESSAY.address), send_emails=False))
+
+
+def test_peerview_mails_every_reviewer_with_the_cover_letter(w: QuickWorld):
     w.users.mark_email_verified(QUINN, Email("quinn@x.fi"))
     done = w.q.request_review(QUINN, w.request(cover_letter="Please be honest."))
     assert [i.sent for i in done.invites] == [True, True]
@@ -115,7 +145,13 @@ def test_a_request_needs_a_title_and_at_least_one_reviewer(w: QuickWorld):
 def test_the_due_date_defaults_to_two_weeks_and_must_be_in_the_future(w: QuickWorld):
     done = w.q.request_review(QUINN, w.request(send_emails=False))
     [view] = w.rr.rounds(QUINN, done.call_id)
-    assert view.round.closes_at == w.clock.now + timedelta(days=14)
+    two_weeks = (w.clock.now + timedelta(days=14)).date()
+    assert view.round.closes_at == datetime.combine(two_weeks, time(16, 0), UTC)
+    helsinki = ZoneInfo("Europe/Helsinki")
+    done = w.q.request_review(QUINN, w.request(send_emails=False, zone=helsinki))
+    [view] = w.rr.rounds(QUINN, done.call_id)
+    closes = view.round.closes_at
+    assert closes is not None and closes.astimezone(helsinki).time() == time(16, 0)
     with pytest.raises(InvalidReviewRequest):
         w.q.request_review(QUINN, w.request(send_emails=False, due=w.clock.now - timedelta(days=1)))
 

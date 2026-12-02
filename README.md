@@ -2,12 +2,12 @@
 
 Fast, friendly, open-source peer review for any organization: classrooms, journals and conferences, engineering teams, companies.
 
-Individuals and groups review each other (1:n and n:n), with configurable anonymity in each direction, multiple review rounds on revisions of the same work, and plugins for new kinds of artifacts (text and PDF today; code and more later).
+Individuals and groups review each other (1:n and n:n), with configurable anonymity in each direction, multiple review rounds on revisions of the same work, and plugins for new kinds of artifacts (text, PDF and public web pages today; code and more later). AI assistants can prepare review requests through an MCP service at `/mcp`.
 
 Status: early development (M0 complete). Licensed under AGPL-3.0-or-later. See [docs/PLAN.md](docs/PLAN.md) and [docs/business/](docs/business/README.md).
 
 ## Hosted or self-hosted
-The easy way to use peerview.it will be the hosted service, with a free tier (in preparation). Self-hosting is possible but unsupported and for experts only: Debian Linux (stable) and PostgreSQL, no container image or installer. See [ADR 0005](docs/adr/0005-hosted-first-debian-only.md).
+The easy way to use peerview.it will be the hosted service at [peerview.it](https://peerview.it) (also `peereview.it`), with a free tier (in preparation; the site is not live yet). Self-hosting is possible but unsupported and for experts only: Debian Linux (stable) and PostgreSQL, no container image or installer. See [ADR 0005](docs/adr/0005-hosted-first-debian-only.md).
 
 ## Documentation
 | | |
@@ -20,7 +20,7 @@ The easy way to use peerview.it will be the hosted service, with a free tier (in
 ## Quick start
 ```bash
 make install   # uv sync + Playwright browser
-make run       # http://127.0.0.1:8000
+make run       # http://localhost:8000
 make check     # lint, types, layering, all tests
 ```
 Stack: Python, FastAPI, Jinja2, HTMX. Tests: pytest, hypothesis, Playwright.

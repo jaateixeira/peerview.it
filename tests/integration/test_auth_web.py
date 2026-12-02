@@ -1,7 +1,7 @@
 from urllib.parse import parse_qs, urlparse
 
-from previewit.adapters.auth.haka import HakaConfig, HakaProvider
-from previewit.domain.identity import Provider
+from peerview.adapters.auth.haka import HakaConfig, HakaProvider
+from peerview.domain.identity import Provider
 from tests.integration.web_fakes import FakeProvider, csrf_token, make_client
 
 PASSWORD = "correct horse battery"
@@ -47,7 +47,7 @@ def test_signup_logs_in_and_the_session_cookie_is_locked_down():
 
 
 def test_session_cookie_is_secure_on_https_deployments():
-    client, _ = make_client(base_url="https://peerview.example")
+    client, _ = make_client(base_url="https://peereview.example")
     r = _signup(client)
     cookie = next(c for c in r.headers.get_list("set-cookie") if c.startswith("pv_session="))
     assert "Secure" in cookie
@@ -130,6 +130,47 @@ def test_posts_from_another_origin_are_refused():
     assert r.status_code == 403
 
 
+def test_a_page_opened_at_another_address_is_told_where_peerview_runs():
+    client, _ = make_client()
+    token = csrf_token(client, "/login")
+    r = client.post(
+        "/login",
+        data={"csrf": token, "email": "a@x.fi", "password": PASSWORD},
+        headers={"Origin": "https://www.peerview.it"},
+    )
+    assert r.status_code == 403
+    assert "This page was opened at https://www.peerview.it" in r.text
+    assert "peerview.it's address is http://testserver" in r.text
+    assert 'href="http://testserver/"' in r.text
+
+
+def test_each_refusal_says_what_went_wrong():
+    client, _ = make_client()
+    form = {"email": "a@x.fi", "password": PASSWORD}
+    no_cookie = client.post("/login", data={**form, "csrf": "anything"})
+    assert no_cookie.status_code == 403
+    assert "did not send peerview.it's form cookie" in no_cookie.text
+    csrf_token(client, "/login")
+    stale = client.post("/login", data={**form, "csrf": "from-an-older-page"})
+    assert stale.status_code == 403 and "This page was out of date" in stale.text
+    assert "Reload the page" in stale.text
+
+
+def test_a_strange_origin_is_shown_safely():
+    client, _ = make_client()
+    token = csrf_token(client, "/login")
+    r = client.post("/login", data={"csrf": token}, headers={"Origin": "https://x<script>y"})
+    assert r.status_code == 403 and "<script>" not in r.text and "&lt;script&gt;" in r.text
+
+
+def test_the_form_cookie_outlives_the_browser_session():
+    client, _ = make_client()
+    r = client.get("/login")
+    cookie = next(v for k, v in r.headers.multi_items() if k == "set-cookie" and "pv_csrf" in v)
+    assert "Max-Age=31536000" in cookie  # a year, so a restored tab still matches
+    assert r.headers["cache-control"] == "private, no-cache"  # no proxy keeps a page's token
+
+
 def test_a_tampered_session_cookie_means_anonymous():
     client, _ = make_client()
     _signup(client)
@@ -176,7 +217,7 @@ def test_unconfigured_or_unknown_providers_are_404():
 def test_haka_without_a_chosen_idp_goes_to_the_discovery_service_and_back():
     haka = HakaProvider(
         HakaConfig(
-            sp_entity_id="https://peerview.example/saml/sp",
+            sp_entity_id="https://peereview.example/saml/sp",
             acs_url="http://testserver/auth/haka/callback",
             cert_file="c",
             key_file="k",
@@ -190,7 +231,7 @@ def test_haka_without_a_chosen_idp_goes_to_the_discovery_service_and_back():
     location = urlparse(r.headers["location"])
     assert f"{location.scheme}://{location.netloc}{location.path}" == "https://wayf.example/ds"
     query = parse_qs(location.query)
-    assert query["entityID"] == ["https://peerview.example/saml/sp"]
+    assert query["entityID"] == ["https://peereview.example/saml/sp"]
     assert query["return"] == ["http://testserver/auth/haka/login?next=%2Faccount"]
 
 

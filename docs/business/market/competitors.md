@@ -25,7 +25,7 @@ quadrantChart
     quadrant-2 Open but narrow
     quadrant-3 Closed and narrow
     quadrant-4 Closed and broad
-    "peerview.it": [0.88, 0.9]
+    peerview.it: [0.88, 0.9]
     Gerrit: [0.12, 0.88]
     Moodle Workshop: [0.3, 0.78]
     OpenReview: [0.2, 0.68]

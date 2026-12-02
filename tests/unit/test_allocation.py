@@ -1,8 +1,8 @@
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from previewit.domain.allocation import Problem, Slot, conflicts, loads
-from previewit.plugins.allocation import ManualStrategy, RandomStrategy, RoundRobinStrategy
+from peerview.domain.allocation import Problem, Slot, conflicts, eligible, loads
+from peerview.plugins.allocation import ManualStrategy, RandomStrategy, RoundRobinStrategy
 
 PEOPLE = [f"p{i}" for i in range(12)]
 
@@ -33,7 +33,11 @@ def problems(draw):
         )
     )
     k = draw(st.integers(1, 4))
-    return Problem(reviewer_pool, authors, k, frozenset(extra))
+    # reviews some submissions already have (added by hand or by invitation), kept and counted
+    already = draw(
+        st.dictionaries(st.sampled_from([a.key for a in authors]), st.integers(0, 5), max_size=3)
+    )
+    return Problem(reviewer_pool, authors, k, frozenset(extra), already=already)
 
 
 STRATEGIES = [RandomStrategy(), RoundRobinStrategy()]
@@ -48,10 +52,11 @@ def check_invariants(problem: Problem, result) -> None:
         assert not conflicts(reviewers[rk], submissions[sk], problem.extra_conflicts)
         per_sub[sk] = per_sub.get(sk, 0) + 1
     for sk, s in submissions.items():
-        possible = sum(1 for r in problem.reviewers if not conflicts(r, s, problem.extra_conflicts))
-        expected = min(problem.per_submission, possible)
+        possible = sum(1 for r in problem.reviewers if eligible(problem, r, s))
+        need = max(problem.per_submission - problem.already.get(sk, 0), 0)
+        expected = min(need, possible)
         assert per_sub.get(sk, 0) == expected  # exact count, or everything that is possible
-        assert result.shortfall.get(sk, 0) == problem.per_submission - expected
+        assert result.shortfall.get(sk, 0) == need - expected
 
 
 @settings(max_examples=300, deadline=None)
@@ -121,6 +126,14 @@ def test_existing_pairs_are_not_repeated():
     a, b, c = person(0), person(1), person(2)
     problem = Problem([a, b, c], [a], 1, existing=frozenset({(b.key, a.key)}))
     assert RoundRobinStrategy().allocate(problem, 0).pairs == ((c.key, a.key),)
+
+
+def test_reviews_a_submission_already_has_count_towards_its_target():
+    a, b, c = person(0), person(1), person(2)
+    problem = Problem([a, b, c], [a, b], 2, already={a.key: 1, b.key: 2})
+    result = RoundRobinStrategy().allocate(problem, 0)
+    assert [sk for _, sk in result.pairs] == [a.key] and not result.shortfall
+    assert ManualStrategy().allocate(problem, 0).shortfall == {a.key: 1}
 
 
 def test_manual_allocates_nothing_and_reports_the_gap():

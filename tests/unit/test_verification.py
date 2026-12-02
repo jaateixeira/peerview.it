@@ -2,12 +2,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from previewit.adapters.persistence.memory import (
+from peerview.adapters.persistence.memory import (
     InMemoryEmailTokenRepository,
     InMemoryUserRepository,
 )
-from previewit.application.verification import SendResult, VerificationService
-from previewit.domain.identity import Email, User, UserId
+from peerview.application.verification import SendResult, VerificationService
+from peerview.domain.identity import Email, User, UserId
 
 T0 = datetime(2026, 11, 12, 12, 0, tzinfo=UTC)
 
@@ -52,7 +52,7 @@ def service(users, outbox, clock) -> VerificationService:
         users,
         InMemoryEmailTokenRepository(),
         outbox,
-        "https://peerview.example",
+        "https://peereview.example",
         clock,
         new_token=lambda: f"tok{next(counter)}",
     )
@@ -67,7 +67,7 @@ def _user(users: InMemoryUserRepository) -> User:
 def test_send_mails_a_link_and_confirm_verifies(service, users, outbox):
     assert service.send(_user(users)) is SendResult.SENT
     to, _, body = outbox.sent[0]
-    assert to == "a@x.fi" and "https://peerview.example/verify?token=tok1" in body
+    assert to == "a@x.fi" and "https://peereview.example/verify?token=tok1" in body
     confirmed = service.confirm("tok1")
     assert confirmed is not None and confirmed.email_verified
 

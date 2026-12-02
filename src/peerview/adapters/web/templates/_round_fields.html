@@ -1,0 +1,36 @@
+{# Settings shared by the create and edit forms. Optional `r` is the round being edited. #}
+<label class="field">Reviews each submission gets
+  <input type="number" name="per_submission" min="1" max="20" value="{{ r.per_submission if r else 2 }}" required>
+</label>
+<label class="field">Allocation
+  <select name="strategy">
+    {% for s in strategies %}<option value="{{ s.key }}" {% if r and r.strategy_key == s.key %}selected{% endif %}>{{ s.label }}</option>{% endfor %}
+  </select>
+</label>
+<label class="field">Identities
+  <select name="anonymity">
+    {% for key, label in anonymity_options %}<option value="{{ key }}" {% if (r.anonymity_key if r else default_anonymity) == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+</label>
+<label class="field">Authors see the reviews
+  <select name="release">
+    {% for key, label in release_options %}<option value="{{ key }}" {% if (r.release_key if r else default_release) == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+</label>
+<label class="field">Opens <small>(optional)</small> <input type="datetime-local" name="opens_at" value="{{ r.opens_at|local_input if r else '' }}"></label>
+{% set due = r.closes_at if r else None %}
+<div class="field-pair">
+  <label class="field">Reviews due <small>(optional; the round closes then)</small>
+    <input type="date" name="closes_on" data-min-today min="{{ min_day(due) }}" value="{{ due|day }}"></label>
+  <label class="field">at <input type="time" name="closes_time" value="{{ due|time_of }}"></label>
+</div>
+<fieldset class="field">
+  <legend>Paid reviews <small>(optional)</small></legend>
+  <label class="field">Fee per review in euros <small>(leave empty if reviews are not paid)</small>
+    <input type="text" name="fee" inputmode="decimal" maxlength="12" placeholder="50" value="{{ r.fee_cents|euros if r and r.fee_cents else '' }}"></label>
+  <label class="field">Payment terms <small>(how and when you pay; optional)</small>
+    <input type="text" name="fee_terms" maxlength="300" value="{{ r.fee_terms if r else '' }}"></label>
+  <p class="hint">Reviewers see the fee and the terms. You pay them yourself and mark each review paid here; peerview.it does not handle the money.</p>
+</fieldset>
+<p class="hint">Times are in {{ your_zone() }} time. Reviews are due at 16:00 unless you choose another time.
+  Join a paid plan to choose when peerview.it sends reminders.</p>

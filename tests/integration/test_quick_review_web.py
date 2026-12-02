@@ -45,10 +45,10 @@ def mails_to(h: Harness, address: str) -> list[tuple[str, str, str]]:
 # -- the way in ----------------------------------------------------------------------------
 
 
-def test_a_visitor_is_sent_to_sign_in_and_comes_back_to_the_page():
+def test_a_visitor_fills_it_in_first_and_can_sign_in_from_it():  # ADR 0024
     client = make_harness().client
     r = client.get(NEW)
-    assert r.status_code == 303 and r.headers["location"] == "/login?next=%2Freview%2Fnew"
+    assert r.status_code == 200 and 'href="/login?next=%2Freview%2Fnew">Log in' in r.text
     assert "Continue with" not in client.get("/login?next=%2Freview%2Fnew").text  # none configured
 
 
@@ -276,7 +276,10 @@ def test_a_mistyped_address_stops_everything_and_keeps_the_form():
 def test_nobody_to_ask_a_missing_file_and_a_missing_title_are_explained():
     _, client = organizer()
     assert "at least one" in send(client, {"emails": ""}).text
-    assert "Choose a file or paste" in send(client, {"text": "", "emails": "a@x.fi"}).text
+    assert (
+        "Choose a file, give the address of a web page or paste"
+        in send(client, {"text": "", "emails": "a@x.fi"}).text
+    )
     assert "title" in send(client, {"title": "", "emails": "a@x.fi"}).text.lower()
 
 
@@ -308,6 +311,26 @@ def test_the_due_date_is_optional_and_checked():
     assert r.status_code == 400 and "date" in r.text.lower()
     r = send(client, {"emails": "ana@x.fi", "due": "2020-01-01"})
     assert r.status_code == 400 and "due date" in r.text.lower()
+
+
+def test_reviews_are_due_at_four_in_the_afternoon_unless_another_time_is_chosen():
+    _, client = organizer()
+    client.cookies.set("pv_tz", "Europe/Helsinki")
+    page = client.get(NEW).text
+    assert 'name="due_time" value="16:00"' in page and "data-min-today" in page
+    assert "Join a paid plan to choose when peerview.it" in page
+    for data, due in (
+        ({"due": "2027-06-01"}, "2027-06-01 16:00 EEST"),
+        ({"due": "2027-06-01", "due_time": "09:15"}, "2027-06-01 09:15 EEST"),
+    ):
+        r = send(client, {"emails": "ana@x.fi", **data})
+        assert r.status_code == 200
+        found = re.search(r'href="(/calls/\w+)', r.text)
+        assert found, r.text
+        call = found.group(1)
+        assert f"Reviews due {due}" in client.get(f"{call}/rounds").text
+    r = send(client, {"emails": "ana@x.fi", "due": "2027-06-01", "due_time": "noonish"})
+    assert r.status_code == 400 and "time like 16:00" in r.text
 
 
 def test_an_unverified_organizer_can_still_make_links_but_not_send():
