@@ -1,4 +1,4 @@
-# Previewit — Project Plan
+# peerview.it — Project Plan
 
 A fast, friendly, open-source peer-review system for **any organization** that wants work reviewed by peers: universities, journals and conferences, engineering teams, companies, NGOs, communities. Individuals review individuals, groups review individuals, individuals review groups, groups review groups. Reviewers comment directly on free text or PDFs and score against criteria. Other artifact types (code, Jira documentation, 3D models, video, …) arrive as plugins.
 
@@ -141,7 +141,7 @@ The three key processes:
 ## 3. Architecture
 
 ```
-previewit/
+peerview.it/
 ├─ src/previewit/
 │  ├─ domain/          # entities, value objects, domain services. PURE PYTHON
 │  ├─ application/     # use cases (commands/queries), ports (Protocols)
@@ -172,7 +172,7 @@ Dependency rule: `adapters → application → domain`. Never the reverse.
 | DB | SQLAlchemy 2.0 + Alembic; PostgreSQL is the only supported production database; SQLite for local development and fast tests | Easy contributor setup, one production stack |
 | Cache | **Valkey** for the hottest reads (the signed-in user on every request); an in-process cache when none is configured; a down cache behaves as empty (ADR 0012) | Fast entry into the system without making the cache a dependency |
 | Logs and console | **loguru** (levels TRACE to ERROR, standard logging captured) and **rich** (startup panel) | Debuggable in development, readable for operators |
-| Frontend | Jinja2 + HTMX + a little Alpine.js; hand-written CSS with design tokens (no Node build) | Lightning fast, zero JS toolchain for contributors |
+| Frontend | Jinja2 + HTMX + a little Alpine.js; hand-written CSS with design tokens and self-hosted fonts (no Node build) | Lightning fast, zero JS toolchain for contributors |
 | PDF | PDF.js for rendering; annotation layer in our own small JS module | Mature, open source |
 | Text annotation | Server stores selectors; small JS captures the selection | Keeps JS minimal |
 | Plugins | `pluggy` + Python entry points (`previewit.plugins`) | Standard, proven (pytest uses it) |
@@ -190,7 +190,7 @@ The core never imports a plugin; it asks the registry. Plugin API is marked *uns
 
 ## 4. Design & UX
 
-- **Look and feel:** inspired by Mentimeter's feel (big friendly type, generous whitespace, rounded cards, one strong accent colour, quick animated feedback). Own palette, name and assets, nothing copied.
+- **Look and feel:** an editor's desk: paper, ink and one highlighter yellow; serif headings (Newsreader), a sans drawn to be easy to read (Atkinson Hyperlegible Next), hairlines in place of shadows, generous whitespace, quick feedback. Own palette, name and assets, nothing copied ([ADR 0019](adr/0019-look-and-feel.md)).
 - Design tokens (colour, spacing, radius, type scale) in one CSS file. Light and dark from the start.
 - Key screens: space dashboard · "My reviews to do" (card per task, progress) · review workspace (artifact left, criteria + comments right, autosave) · "Feedback I received" · organizer setup wizard (call → rubric → round → allocate → release).
 - Friendly by default (important for students, equally good for colleagues): friendly microcopy, rubric descriptors shown inline, "sentence starters" for constructive feedback, clear anonymity badge ("Your name is hidden").
@@ -236,7 +236,7 @@ Every milestone: small PRs, tests first, CI green, ADR for each notable decision
 | **M4** | Review rounds & allocation | Multi-round config, 1:n / n:n allocation (random, round-robin, manual), property tests | Allocation invariants hold for random inputs |
 | **M5** | Review workspace | Criteria form with autosave, text annotations, PDF annotations, group-shared review editing | Acceptance scenarios 1 and 2 pass |
 | **MA** | Actors and invitations (ADR 0017) | A: docs. B: fixed roles organizer/author/reviewer replace preset roles. C (done): call for authors public or token; opening the link makes the visitor an author member. D (done): reviewer invitations, bound to a verified email, and review by invitation | Scenarios: organize a call for authors; organize peer review; review by invitation |
-| **MQ** | Request a review (ADR 0018) | One page: sign in, add a PDF or text, type or import the reviewers' emails (`.txt`, `.csv`, `.json`, `.xml`, with samples), send. Makes the space, call, round and invitations in one step; Previewit can email them | Scenario: sign up from the home page and have a reviewer find the work |
+| **MQ** | Request a review (ADR 0018) | One page: sign in, add a PDF or text, type or import the reviewers' emails (`.txt`, `.csv`, `.json`, `.xml`, with samples), send. Makes the space, call, round and invitations in one step; peerview.it can email them | Scenario: sign up from the home page and have a reviewer find the work |
 | **M6** | Anonymity, release & feedback | Directional `AnonymityPolicy` + `IdentityMask`, release rules, "feedback received", author responses, later-round view, notifications, leak tests | Scenario 3 passes; leak tests pass |
 | **M7** | Polish & v0.1 | Performance pass, a11y audit, EN/FI strings, docs, seed demo data, organizer export (CSV) | Budgets met; **v0.1.0 tagged** |
 | **M8** | Hosted service | Multi-tenant hosted mode, `Entitlements` port with storage and share quotas, usage display and upgrade prompt, payment adapter, abuse controls (rate limits, upload checks, takedown), terms and privacy pages | A stranger signs up and runs a round unaided; quotas enforced and tested |
@@ -277,7 +277,7 @@ Every milestone: small PRs, tests first, CI green, ADR for each notable decision
 
 ## 10. Assumptions to confirm
 
-1. Name/package: `previewit`.
+1. Name and domain: `peerview.it` (decided, [ADR 0020](adr/0020-name-peerview-it.md)). The Python package, the settings prefix and the config file still say `previewit`; renaming them is open.
 2. SQLite for local development and tests only; PostgreSQL is the only supported production database.
 3. Local accounts plus Google, Apple and HAKA login were pulled forward (ADR 0007); organizations and roles remain in M1.
 4. English + Finnish UI; vocabulary overridable per organization.

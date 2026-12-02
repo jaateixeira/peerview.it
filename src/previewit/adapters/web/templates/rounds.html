@@ -69,7 +69,7 @@
     <div class="notice" role="status">
       <p>The invitation for {{ fresh.email }} is ready. The link is shown only once:<br><code class="link">{{ fresh.link }}</code></p>
       <details>
-        <summary>Have Previewit email it to {{ fresh.email }}</summary>
+        <summary>Have peerview.it email it to {{ fresh.email }}</summary>
         <form method="post" action="/rounds/{{ r.id }}/invitations/send" hx-boost="false" class="form">
           <input type="hidden" name="csrf" value="{{ csrf_token }}">
           <input type="hidden" name="token" value="{{ fresh.token }}">

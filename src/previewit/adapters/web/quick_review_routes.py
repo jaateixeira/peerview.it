@@ -33,7 +33,7 @@ from previewit.domain.email_list import (
     parse_typed,
 )
 
-# One byte more than the largest file Previewit reviews, so the plugin can say "too large".
+# One byte more than the largest file peerview.it reviews, so the plugin can say "too large".
 READ_LIMIT = 10_000_001
 
 
@@ -228,7 +228,7 @@ def build_quick_review_router(*, quick: QuickReviewService, kit: WebKit) -> APIR
             return again(str(problem), found)
         except VerificationRequired:
             return again(
-                "Confirm your email address first (open your Account page): Previewit sends "
+                "Confirm your email address first (open your Account page): peerview.it sends "
                 "the invitations in your name.",
                 found,
             )

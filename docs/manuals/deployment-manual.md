@@ -70,7 +70,7 @@ Start command (this is what the service runs):
 
 ```ini
 [Unit]
-Description=Previewit
+Description=peerview.it
 After=network.target
 
 [Service]
@@ -144,4 +144,4 @@ From M1, run database migrations before the restart (*planned*). Read the releas
 
 ## 8. Licence duties
 
-Previewit is AGPL-3.0-or-later. If you run a modified version for others over a network, you must offer them your source. The page footer links to `SOURCE_URL` in `src/previewit/adapters/web/app.py`; point it at your own repository if you change the code.
+peerview.it is AGPL-3.0-or-later. If you run a modified version for others over a network, you must offer them your source. The page footer links to `SOURCE_URL` in `src/previewit/adapters/web/app.py`; point it at your own repository if you change the code.

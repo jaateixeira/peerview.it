@@ -49,3 +49,42 @@ def test_glossary_exists_and_is_linked_from_claude_md() -> None:
     root = SRC.parents[1]
     assert (root / "docs" / "glossary.md").is_file()
     assert "docs/glossary.md" in (root / "CLAUDE.md").read_text(encoding="utf-8")
+
+
+# --- the name (ADR 0020) --------------------------------------------------------------------
+
+ROOT = SRC.parents[1]
+BRAND = "peerview.it"
+# Spelled in pieces so that this file passes its own test.
+OLD_NAMES = ("Preview" + "it", "peere" + "view.it", "prre" + "view.example")
+TEXT_SUFFIXES = {".md", ".py", ".html", ".css", ".js", ".toml", ".sh", ".yml", ".txt"}
+NAME_FOLDERS = ("docs", "src", "tests", "utils", ".github")
+
+
+def _project_text_files() -> list[Path]:
+    files = [f for f in ROOT.iterdir() if f.is_file()]
+    for folder in NAME_FOLDERS:
+        files += [f for f in (ROOT / folder).rglob("*") if f.is_file()]
+    return sorted(
+        f
+        for f in files
+        if f.suffix in TEXT_SUFFIXES and f.name != "TODO.txt" and ".min." not in f.name
+    )
+
+
+@pytest.mark.parametrize("old", OLD_NAMES)
+def test_the_old_names_are_gone(old: str) -> None:
+    # The product is peerview.it. Only the code identifier `previewit` (package, settings
+    # prefix, config file) keeps the old spelling, in lower case, until it is renamed.
+    hits = [
+        f"{f.relative_to(ROOT)}:{n}: {line.strip()[:120]}"
+        for f in _project_text_files()
+        for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1)
+        if old in line
+    ]
+    assert not hits, f"say {BRAND} (ADR 0020), not {old}:\n" + "\n".join(hits)
+
+
+def test_the_main_documents_use_the_name() -> None:
+    for name in ("README.md", "CLAUDE.md", "docs/PLAN.md", "docs/glossary.md"):
+        assert BRAND in (ROOT / name).read_text(encoding="utf-8"), name

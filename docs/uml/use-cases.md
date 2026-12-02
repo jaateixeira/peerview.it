@@ -11,7 +11,7 @@ flowchart LR
     ADM([Organization admin])
     LMS([Moodle or other LMS])
 
-    subgraph Previewit
+    subgraph PV["peerview.it"]
         UC1("Create space, invite members, form groups")
         UC2("Create call with rubric")
         UC3("Configure round: deadline, anonymity, allocation")
@@ -54,7 +54,7 @@ flowchart LR
 | Create space, invite members, form groups | M1 | Education preset: space = course. Roles are organizer, author, reviewer (step B of ADR 0017) |
 | Create call with rubric | M2, M3 | Call = assignment in Education |
 | Send call for authors | M2, MA step C (done) | Public (plain URL) or protected (URL with token); revoke or replace the token |
-| Send call for reviewers | MA step D (done) | One personal invitation per reviewer, bound to an email, carrying the work to review; Previewit can email it with a cover letter |
+| Send call for reviewers | MA step D (done) | One personal invitation per reviewer, bound to an email, carrying the work to review; peerview.it can email it with a cover letter |
 | Request a review (quick start) | MQ | One page: file, typed or imported emails (txt, csv, json, xml), send. Makes space, call, round and invitations ([ADR 0018](../adr/0018-request-a-review.md)) |
 | Open invitation, verify email | MA step D (done) | A verified email is the only requirement |
 | Audit the review process | Deferred | Auditor: read-only over reviews, allocation and the edit trail |

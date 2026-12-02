@@ -2,15 +2,15 @@
 
 **Status:** describes version 0.1 as planned. Today (M0) only the landing page exists; each section names the milestone that delivers it. Screens and labels may change.
 
-## 1. What Previewit does
+## 1. What peerview.it does
 
-People review each other's work. Reviewers comment directly on a text or PDF and score it against criteria. Individuals and groups can be on either side. An organizer sets the rules; Previewit handles who reviews whom, deadlines and anonymity.
+People review each other's work. Reviewers comment directly on a text or PDF and score it against criteria. Individuals and groups can be on either side. An organizer sets the rules; peerview.it handles who reviews whom, deadlines and anonymity.
 
 ## 2. Words
 
-Previewit uses neutral words. The Education preset shows the course words.
+peerview.it uses neutral words. The Education preset shows the course words.
 
-| Previewit | In a course | Meaning |
+| peerview.it | In a course | Meaning |
 |---|---|---|
 | Organization | University | The tenant that owns the data |
 | Space | Course | Where members, groups and calls live |
@@ -25,7 +25,7 @@ Previewit uses neutral words. The Education preset shows the course words.
 
 ## 3. Three people, three processes
 
-Everything in Previewit is done by one of three people. You can be more than one. All you need is a verified email address, wherever you work or study.
+Everything in peerview.it is done by one of three people. You can be more than one. All you need is a verified email address, wherever you work or study.
 
 | Process | Who | What happens | Milestone |
 |---|---|---|---|
@@ -42,10 +42,10 @@ An auditor, who checks how reviews were done, is planned for later.
 Press **Request a review** on the home page. Sign in with Google, Apple or your email, and one page asks for three things:
 
 1. **The work.** Choose a PDF or a text file (`.txt`, `.md`), or paste the text. The title comes from the file name if you leave it empty. Other kinds of file are not reviewed yet: save them as a PDF.
-2. **The reviewers.** Type or paste email addresses, separated by commas, spaces or new lines. Previewit checks them as you type and points at any that do not look right. Or import a list from a `.txt`, `.csv`, `.json` or `.xml` file: Previewit picks out the addresses. **See a sample** shows each format and lets you download it.
-3. **Send it.** Add a few words for the reviewers and a due date if you like (two weeks otherwise). Leave **Email the invitations for me** ticked and Previewit mails each person their own link in your name (confirm your own email address first). Untick it and you get the links to send yourself.
+2. **The reviewers.** Type or paste email addresses, separated by commas, spaces or new lines. peerview.it checks them as you type and points at any that do not look right. Or import a list from a `.txt`, `.csv`, `.json` or `.xml` file: peerview.it picks out the addresses. **See a sample** shows each format and lets you download it.
+3. **Send it.** Add a few words for the reviewers and a due date if you like (two weeks otherwise). Leave **Email the invitations for me** ticked and peerview.it mails each person their own link in your name (confirm your own email address first). Untick it and you get the links to send yourself.
 
-Previewit makes the review space, the call, the round and one personal invitation per reviewer. The last page lists each reviewer with their link, shown once, and takes you to the round to follow progress.
+peerview.it makes the review space, the call, the round and one personal invitation per reviewer. The last page lists each reviewer with their link, shown once, and takes you to the round to follow progress.
 
 ### Two ways to start
 
@@ -70,8 +70,8 @@ Use the hosted site. Sign-up asks for the minimum. Students and reviewers never 
 2. **Call for authors:** title, instructions, accepted type (text or PDF), deadline, and who may submit: public or protected. Publish, copy the link and send it. For a protected call, create a link with a token for each group you invite; you can revoke it and send a new one. Anyone who opens the link and verifies their email becomes an author in the space, so give a large public call a space of its own. (M2, MA)
 3. **Build a rubric:** criteria with a scale (numeric, levels with descriptions, yes/no, free text) and optional weights. Rubrics are reusable. (M3)
 4. **Configure the round:** opening and closing time, anonymity, reviews per submission, allocation (random, round-robin or manual). (M4)
-5. **Allocate.** Previewit never allocates a party its own work or its own group's work, and balances the load. Adjust by hand if needed. (M4)
-6. **Call for reviewers:** on the round page, choose **Invite a reviewer by email**, tick the work they should review (optional) and create the invitation. Previewit then shows the personal link (shown once) and asks whether it should email it. If you say yes, write a short cover letter that goes above the link; the mail is sent in your name, so your own email must be verified, and each invitation is mailed once. Or copy the link and send it yourself. Reviewers may be members of the space or outsiders. You can revoke a link until it is used. Each invitation counts toward your sharing limit. (MA)
+5. **Allocate.** peerview.it never allocates a party its own work or its own group's work, and balances the load. Adjust by hand if needed. (M4)
+6. **Call for reviewers:** on the round page, choose **Invite a reviewer by email**, tick the work they should review (optional) and create the invitation. peerview.it then shows the personal link (shown once) and asks whether it should email it. If you say yes, write a short cover letter that goes above the link; the mail is sent in your name, so your own email must be verified, and each invitation is mailed once. Or copy the link and send it yourself. Reviewers may be members of the space or outsiders. You can revoke a link until it is used. Each invitation counts toward your sharing limit. (MA)
 7. **Follow progress:** who has submitted, who has reviewed. (M5)
 8. **Release feedback** by hand or by rule (for example when the round closes). (M6)
 9. **Further rounds:** authors revise; the next round targets the new revision, and reviewers see the earlier reviews and the author's response. (M6)
@@ -110,7 +110,7 @@ Each round has a policy with independent directions.
 - The organizer always sees everyone.
 - Names can be revealed never, when the round closes, or at a decision.
 - Hidden parties appear under stable pseudonyms within a round, such as "Reviewer B".
-- In anonymous rounds Previewit removes names from file names and document metadata. Authors must still keep names out of the content itself.
+- In anonymous rounds peerview.it removes names from file names and document metadata. Authors must still keep names out of the content itself.
 
 ## 9. Free use and limits (M8)
 
@@ -126,5 +126,5 @@ Usage is shown in your account, with a warning before a limit is reached.
 
 - You can export or delete your data. (planned; milestone not set)
 - Organizations set how long data is kept.
-- Previewit is open source (AGPL-3.0-or-later); every page links to the source code.
+- peerview.it is open source (AGPL-3.0-or-later); every page links to the source code.
 - Report security or anonymity problems privately; see `SECURITY.md`.

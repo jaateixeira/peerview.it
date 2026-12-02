@@ -126,7 +126,7 @@ def test_invitation_pages_keep_the_token_out_of_referrers():
     assert c.h.new_client().get(link).headers["referrer-policy"] == "same-origin"
 
 
-# --- Previewit sends the invitation: generate the link, ask, then ask for a cover letter -------
+# --- peerview.it sends the invitation: generate the link, ask, then ask for a cover letter -------
 
 
 def send(c: Course, rid: str, fresh_page: str, letter: str = "Please be kind."):
@@ -138,7 +138,7 @@ def send(c: Course, rid: str, fresh_page: str, letter: str = "Please be kind."):
 def test_the_organizer_is_asked_whether_previewit_should_send_it_and_for_a_cover_letter():
     c, call, sub = course_with_round()
     created, _ = invite(c, call, work=(sub,))
-    assert "Have Previewit email it to rita@x.fi" in created.text
+    assert "Have peerview.it email it to rita@x.fi" in created.text
     assert 'name="cover_letter"' in created.text and "send it yourself" in created.text
     assert c.h.outbox.sent[-1][0] != EMAIL  # nothing was sent yet
 

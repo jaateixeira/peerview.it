@@ -1,4 +1,4 @@
-# Glossary: the words Previewit uses
+# Glossary: the words peerview.it uses
 
 One concept, one word. Use these words in code, tests, docs, ADRs, issues and commit messages. The reasoning is in [ADR 0016](adr/0016-common-vocabulary.md). The list of review concepts it starts from is the standard literature vocabulary of peer, code and inspection review.
 
@@ -34,7 +34,7 @@ Status column:
 | **Organizer** | The role that calls for authors and calls for reviewers, builds rubrics, runs Rounds and reads everything. The Organization owner is organizer in every Space. | Core | `Role.ORGANIZER`, `Permission` | teacher | moderator, facilitator, chair (see section 5) |
 | **Call** (for authors) | The Organizer's invitation to submit work, with a deadline, an artifact type and optionally a Rubric. Sent as a link. Access is **public** (plain URL) or **protected** (URL with a token). *Call* alone always means this one. | Core (access modes done) | `Call`, `CallId` | assignment | task, activity |
 | **Call for reviewers** | The Organizer's invitation to review the submitted work of a Round: a set of Invitations. | Core | (a set of `Invitation`) | (none) | review assignment |
-| **Invitation** | One personal link with a token for one invited reviewer (an email address), bound to that address, carrying the Submissions to review. Previewit can email it with the organizer's cover letter, or the organizer sends the link. | Core | `Invitation` | (none) | invite (an invite adds a Member) |
+| **Invitation** | One personal link with a token for one invited reviewer (an email address), bound to that address, carrying the Submissions to review. peerview.it can email it with the organizer's cover letter, or the organizer sends the link. | Core | `Invitation` | (none) | invite (an invite adds a Member) |
 | **Token** | The random secret in a link. At least 128 bits, one purpose, revocable. | Core (share links), Planned (C, D) | | | key, password |
 | **Submission** | What a Party hands in to a Call. It is the **review unit**: one Submission is reviewed as a whole. | Core | `Submission` | (none) | work product, review object, review item, deliverable |
 | **Revision** | A numbered, immutable version of a Submission. Reviews and Annotations are pinned to one Revision. | Core | `Revision` | (none) | version (ambiguous with `version` on a Review) |
@@ -46,7 +46,7 @@ Status column:
 | **Request a review** | The quick way to start: one page where a person adds a file and the reviewers' email addresses and sends it out. It makes the Review space, call, Submission, Round and Invitations in one step (ADR 0018). | Core | `QuickReviewService`, `/review/new` | (none) | wizard, quick start, upload form |
 | **General preset** | The preset used when a Review space is made by *Request a review*: it says *review space* and nothing from a school. | Core | `GENERAL` | (none) | default preset (Education stays the first preset) |
 
-**The three processes** are the way to explain Previewit. Each is a flow between the three roles:
+**The three processes** are the way to explain peerview.it. Each is a flow between the three roles:
 
 1. **Organizing a call for authors**: the Organizer creates and sends a Call; Authors submit.
 2. **Organizing peer review**: the Organizer builds a Rubric and a Round, allocates, sends a call for reviewers and follows progress.
@@ -65,7 +65,7 @@ An **Auditor** (Deferred) will audit the review process: read-only over reviews,
 | **Double-anonymous** | Neither side sees the other. | Core | preset key `double_anonymous` | Was `double_blind` before ADR 0016. |
 | **Open review** | Everyone sees everyone. | Core | preset key `open` | |
 | **Inspection** (formal review) | Structured review with roles, checklist, prescribed process and defect log. | Deferred | | Year 2, engineering and academic presets. Do not use "inspection" for ordinary review. |
-| **Walkthrough**, **over-the-shoulder**, **pair review** | Synchronous, informal modes. | Avoid | | Out of scope. Previewit is asynchronous. |
+| **Walkthrough**, **over-the-shoulder**, **pair review** | Synchronous, informal modes. | Avoid | | Out of scope. peerview.it is asynchronous. |
 
 ## 3. The object and scope of review (source section B)
 
@@ -142,8 +142,9 @@ These are guidance for the words we write (help text, rubric templates, empty st
 
 ## 9. Words that mean two things (read before you name anything)
 
-| Word | In Previewit | Not |
+| Word | In peerview.it | Not |
 |---|---|---|
+| **peerview.it** | The product and its domain (ADR 0020). Lower case, also at the start of a sentence. | `previewit` is only the code identifier (package, settings prefix, config file), never the name. |
 | **assignment** | Only the Education preset's word for a Call, shown to users. | Never in core code, docs or ADRs. Reviewer matching is **allocation**. |
 | **conflict** | Allocation overlap (section 7). | An edit conflict is `EditConflict`. A conflict of interest is COI. |
 | **version** | The counter on a Review used for edit conflicts. | Use **Revision** for versions of a Submission. |

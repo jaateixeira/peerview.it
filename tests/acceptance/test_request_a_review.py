@@ -79,7 +79,7 @@ def test_someone_new_requests_a_review_in_a_few_clicks_and_reviewers_find_the_wo
     request = RequestReviewPage(page, base_url)
     request.sign_up_from_the_home_page("Maya Maker", organizer)
 
-    # Previewit mails in her name, so it asks her to confirm her address first
+    # peerview.it mails in her name, so it asks her to confirm her address first
     expect(page.get_by_text("Confirm your email address first")).to_be_visible()
     expect(page.get_by_label("Email the invitations for me")).to_be_disabled()
     request.confirm_email(outbox, organizer)

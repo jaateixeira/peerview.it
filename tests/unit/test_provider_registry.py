@@ -17,7 +17,7 @@ def _pem() -> str:
 
 
 def _env(**extra: str) -> dict[str, str]:
-    return {"PREVIEWIT_SECRET_KEY": "s", "PREVIEWIT_BASE_URL": "https://prreview.example", **extra}
+    return {"PREVIEWIT_SECRET_KEY": "s", "PREVIEWIT_BASE_URL": "https://peerview.example", **extra}
 
 
 def _providers(**extra: str):
@@ -30,7 +30,7 @@ def test_nothing_configured_means_password_only():
 
 def test_https_base_url_requires_a_secret_key():
     with pytest.raises(RuntimeError):
-        Settings.from_env({"PREVIEWIT_BASE_URL": "https://prreview.example"})
+        Settings.from_env({"PREVIEWIT_BASE_URL": "https://peerview.example"})
 
 
 def test_dev_gets_a_random_secret_key_when_none_is_set():
@@ -76,7 +76,7 @@ def test_apple_private_key_can_come_from_a_file(tmp_path):
 
 def test_haka_needs_metadata_and_keys():
     haka = {
-        "PREVIEWIT_HAKA_ENTITY_ID": "https://prreview.example/saml/sp",
+        "PREVIEWIT_HAKA_ENTITY_ID": "https://peerview.example/saml/sp",
         "PREVIEWIT_HAKA_CERT_FILE": "sp.crt",
         "PREVIEWIT_HAKA_KEY_FILE": "sp.key",
         "PREVIEWIT_HAKA_METADATA_URL": "https://haka.funet.fi/metadata/haka-metadata.xml",

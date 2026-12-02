@@ -50,7 +50,7 @@ class Invitation:
     expires_at: datetime
     revoked: bool
     accepted_by: UserId | None
-    sent_at: datetime | None = None  # when Previewit mailed it; the organizer may also send it
+    sent_at: datetime | None = None  # when peerview.it mailed it; the organizer may also send it
 
     def usable(self, now: datetime) -> bool:
         return not self.revoked and self.expires_at > now

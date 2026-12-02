@@ -66,7 +66,7 @@ def build_app(
     quick: QuickReviewService,
     providers: Mapping[Provider, ExternalProvider],
 ) -> FastAPI:
-    app = FastAPI(title="Previewit", docs_url=None, redoc_url=None)
+    app = FastAPI(title="peerview.it", docs_url=None, redoc_url=None)
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.globals["source_url"] = SOURCE_URL
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -191,7 +191,7 @@ def build_app(
 
     @app.get("/", response_class=HTMLResponse)
     async def home(request: Request) -> HTMLResponse:
-        return templates.TemplateResponse(request, "home.html", {"page_title": "Previewit"})
+        return templates.TemplateResponse(request, "home.html", {"page_title": "peerview.it"})
 
     @app.get("/fragments/status", response_class=HTMLResponse)
     async def status_fragment(request: Request) -> HTMLResponse:

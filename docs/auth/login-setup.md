@@ -120,6 +120,6 @@ Verification mails need a mail server. https deployments will not start without 
 | `PREVIEWIT_SMTP_PORT` | `587` | |
 | `PREVIEWIT_SMTP_SECURITY` | `starttls` | `starttls`, `ssl` (usually port 465) or `none`. |
 | `PREVIEWIT_SMTP_USER`, `PREVIEWIT_SMTP_PASSWORD` | none | Optional login. |
-| `PREVIEWIT_MAIL_FROM` | none | Required with a host, for example `Previewit <no-reply@your-domain>`. |
+| `PREVIEWIT_MAIL_FROM` | none | Required with a host, for example `"peerview.it" <no-reply@your-domain>` (quote the name: it has a dot). |
 
 Set up SPF, DKIM and DMARC for the sending domain, or verification mails will land in spam. Run `upgrade()` (see Core) after updating: migration 0002 adds the token table.

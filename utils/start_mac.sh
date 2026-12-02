@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run Previewit locally on macOS for manual testing (runtime dependencies only).
+# Run peerview.it locally on macOS for manual testing (runtime dependencies only).
 #
 # Usage:  utils/run_mac.sh            # http://127.0.0.1:8000
 #         PORT=8010 utils/run_mac.sh
@@ -37,7 +37,7 @@ cd "$REPO_ROOT"
 say "Installing dependencies (uv sync --no-dev)"
 uv sync --no-dev
 
-say "Starting Previewit on $URL (Ctrl+C to stop)"
+say "Starting peerview.it on $URL (Ctrl+C to stop)"
 uv run --no-dev uvicorn previewit.bootstrap:create_app --factory --host "$HOST" --port "$PORT" &
 SERVER_PID=$!
 trap 'kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; printf "\nStopped.\n"' EXIT INT TERM

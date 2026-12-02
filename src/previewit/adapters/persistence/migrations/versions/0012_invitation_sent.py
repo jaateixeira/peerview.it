@@ -1,4 +1,4 @@
-"""when Previewit mailed an invitation (ADR 0017)
+"""when peerview.it mailed an invitation (ADR 0017)
 
 Revision ID: 0012
 Revises: 0011

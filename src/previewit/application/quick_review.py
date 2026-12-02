@@ -2,7 +2,7 @@
 
 For someone who just wants feedback on a file: one request makes the review space, publishes a
 call, submits the file, opens a round and creates one personal invitation per reviewer, and
-Previewit can mail them. It composes the other services; it adds no rules of its own.
+peerview.it can mail them. It composes the other services; it adds no rules of its own.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ class ReviewRequest:
 class InviteResult:
     address: str
     token: str  # shown once, to copy
-    sent: bool  # Previewit mailed it
+    sent: bool  # peerview.it mailed it
     error: str | None = None  # why it was not mailed
 
 
@@ -158,7 +158,8 @@ class QuickReviewService:
         if upload.content.startswith(b"%PDF-"):
             return upload, "pdf"
         refusal = ArtifactError(
-            "Previewit reviews PDF files and plain text. Save your file as a PDF or paste the text."
+            "peerview.it reviews PDF files and plain text. "
+            "Save your file as a PDF or paste the text."
         )
         try:
             text = upload.content.decode("utf-8-sig")

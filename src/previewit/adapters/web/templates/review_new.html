@@ -2,7 +2,7 @@
 {% block content %}
 <section class="stack request">
   <h1>Get your work reviewed</h1>
-  <p class="lead">Three quick steps: your file, your reviewers, send. Previewit makes the review
+  <p class="lead">Three quick steps: your file, your reviewers, send. peerview.it makes the review
     space for you.</p>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
@@ -33,7 +33,7 @@
       </label>
       <details class="samples">
         <summary>See a sample</summary>
-        <p>Any of these shapes works. Previewit picks out the email addresses.</p>
+        <p>Any of these shapes works. peerview.it picks out the email addresses.</p>
         {% for name, sample in samples.items() %}
         <div class="sample">
           <p><strong>{{ name }}</strong>
@@ -59,7 +59,7 @@
       </label>
       {% if not can_send %}
       <p class="hint">Confirm your email address first (see your <a href="/account">Account</a>) so
-        Previewit can email in your name. You can still get the links and send them yourself.</p>
+        peerview.it can email in your name. You can still get the links and send them yourself.</p>
       {% endif %}
       <button class="btn" type="submit">Send it out</button>
     </fieldset>

@@ -5,7 +5,7 @@ description = "Fast, friendly, open-source peer review for any organization."
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
-authors = [{ name = "Previewit contributors" }]
+authors = [{ name = "peerview.it contributors" }]
 keywords = ["peer review", "education", "htmx", "fastapi"]
 requires-python = ">=3.12"
 dependencies = [

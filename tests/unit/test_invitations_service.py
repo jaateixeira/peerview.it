@@ -224,7 +224,7 @@ def test_deleting_a_round_deletes_its_invitations(w: InviteWorld):
     assert w.iv.preview(token) is None
 
 
-# --- Previewit sends the invitation, with the organizer's cover letter -----------------------
+# --- peerview.it sends the invitation, with the organizer's cover letter -----------------------
 
 
 def test_previewit_mails_the_invitation_with_the_cover_letter(w: InviteWorld):

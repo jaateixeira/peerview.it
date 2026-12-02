@@ -97,7 +97,7 @@ def test_previewit_emails_the_invitation_with_a_cover_letter(
     organizer_email = outbox.sent[-1][0]  # the sign-up mail went to the organizer
     confirm = (
         page.context.new_page()
-    )  # Previewit sends mail in the organizer's name only if verified
+    )  # peerview.it sends mail in the organizer's name only if verified
     confirm.goto(outbox.link_for(organizer_email))
     confirm.get_by_role("button", name="Confirm email").click()
     expect(confirm.get_by_role("heading", name="Email confirmed")).to_be_visible()
@@ -112,9 +112,9 @@ def test_previewit_emails_the_invitation_with_a_cover_letter(
     page.get_by_label("Email address").fill(email)
     page.get_by_role("button", name="Create invitation for round 1").click()
 
-    # Previewit made the link, then asks whether it should send it, and for a cover letter
+    # peerview.it made the link, then asks whether it should send it, and for a cover letter
     expect(page.locator("code.link")).to_contain_text("/i/")
-    page.get_by_text(f"Have Previewit email it to {email}").click()
+    page.get_by_text(f"Have peerview.it email it to {email}").click()
     page.get_by_label("Cover letter").fill("Dear Rita, your fresh eyes would help us.")
     page.get_by_role("button", name="Send email").click()
     expect(page.get_by_text(f"Invitation sent to {email}.")).to_be_visible()

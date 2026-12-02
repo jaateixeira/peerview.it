@@ -238,7 +238,7 @@ def build_rounds_router(
 
     @router.post("/rounds/{round_id}/invitations/send")
     async def send_invitation(request: Request, round_id: str) -> Response:
-        """Previewit mails the invitation that was just created, with a cover letter."""
+        """peerview.it mails the invitation that was just created, with a cover letter."""
         form = await kit.checked_form(request)
         if form is None:
             return kit.forbidden()

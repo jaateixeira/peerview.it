@@ -39,7 +39,7 @@ def startup_panel(
     table.add_row("Verified email for", ", ".join(needs) or "nothing")
     table.add_row("Log level", log_level)
     return Panel(
-        table, title=f"[bold]Previewit {version}[/bold]", border_style="cyan", expand=False
+        table, title=f"[bold]peerview.it {version}[/bold]", border_style="cyan", expand=False
     )
 
 

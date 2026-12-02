@@ -59,7 +59,7 @@ class VerificationService:
         link = f"{self._base_url}/verify?token={quote(token)}"
         self._mailer.send(
             user.email.value,
-            "Confirm your email for Previewit",
+            "Confirm your email for peerview.it",
             f"Hi {user.display_name},\n\nConfirm your email address:\n{link}\n\n"
             "The link works once and expires in 24 hours. "
             "If you did not sign up, ignore this message.\n",

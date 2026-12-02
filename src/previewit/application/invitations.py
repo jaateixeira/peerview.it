@@ -65,7 +65,7 @@ class InvitationView:
     work: list[str]  # titles of the submissions the reviewer is asked to review
     expires_at: datetime
     accepted_by: str | None
-    sent: bool  # Previewit mailed it
+    sent: bool  # peerview.it mailed it
 
 
 @dataclass(frozen=True)
@@ -195,7 +195,7 @@ class InvitationsService:
         Returns the address it went to.
 
         The mail goes out in the organizer's name, so their own email must be verified. The
-        token is known only to whoever just created the invitation; Previewit keeps its hash."""
+        token is known only to whoever just created the invitation; peerview.it keeps its hash."""
         round_, call = self._managed(actor, round_id)
         sender = self._users.get(actor)
         if sender is None or not sender.email_verified:
@@ -205,7 +205,7 @@ class InvitationsService:
             raise InvalidInvitationLink
         inv = found[0]
         if inv.sent_at is not None:
-            raise InvalidInvitation("Previewit has already sent this invitation.")
+            raise InvalidInvitation("peerview.it has already sent this invitation.")
         if inv.accepted_by is not None:
             raise InvalidInvitation("This invitation has already been opened.")
         letter = cover_letter.strip()
@@ -224,7 +224,7 @@ class InvitationsService:
             f"Open your invitation:\n{self._base_url}/i/{token}\n\n"
             f"The link is personal and works for {inv.email.value} only: sign up or log in with "
             f"this address and confirm it. It expires on {inv.expires_at:%Y-%m-%d}. "
-            f"You received this because {who} asked Previewit to send it. If you do not know "
+            f"You received this because {who} asked peerview.it to send it. If you do not know "
             "them, ignore this mail.\n",
         )
         self._repo.update_invitation(replace(inv, sent_at=self._now()))
