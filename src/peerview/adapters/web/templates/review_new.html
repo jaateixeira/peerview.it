@@ -29,8 +29,9 @@
       <label class="field">Title <small>(we use the file name or the page's title if you leave it empty)</small>
         <input type="text" name="title" value="{{ draft.title }}" maxlength="200" autocomplete="off">
       </label>
-      <label class="field">A PDF or text file <small>(PDF, .txt or .md, up to 10 MB)</small>
-        <input type="file" name="file" accept=".pdf,.txt,.md,application/pdf,text/plain">
+      <label class="field">Your file <small>(a PDF, text or source code; a zip or tar for several
+          files of code; up to 10 MB)</small>
+        <input type="file" name="file">
       </label>
       {% if draft.kept_file %}
       <p class="hint">Your file <strong>{{ draft.kept_file }}</strong> is kept for you. Choose
@@ -80,8 +81,9 @@
         Hide my name from the reviewers too <small>(double-anonymous)</small>
       </label>
       <p class="hint">If you hide your name, keep it out of the work and the few words for the
-        reviewers. peerview.it leaves it out of the invitation and removes it from a PDF's
-        properties.</p>
+        reviewers. peerview.it leaves it out of the invitation, removes it from a PDF's
+        properties, and keeps only the files of code, without their history. A name inside
+        a file or in a file's name stays.</p>
     </fieldset>
 
     <fieldset class="card step">

@@ -47,7 +47,7 @@ def test_double_anonymous_names_nobody_anywhere():
         for path in (s.task, f"{s.c.space}/reviews"):
             assert "Sam" not in main(reviewer.get(path).text), path
         work = reviewer.get(f"{s.task}/raw")
-        assert work.headers["content-disposition"] == 'inline; filename="work"'
+        assert work.headers["content-disposition"] == 'inline; filename="work.txt"'
     assert "Anonymous author" in s.page
     hand_in(s)
     page = main(s.sam.get(feedback_path(s)).text)

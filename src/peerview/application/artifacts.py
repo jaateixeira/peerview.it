@@ -55,10 +55,55 @@ class NamesPlaces(Protocol):
     (ADR 0032). Pages that show comments say where each one is, and may draw the work with
     its pins."""
 
+    pinned_view: str  # what opens that drawing: "Show the comments on the pages"
+
     def place_of(self, selector: Mapping[str, str]) -> str:
         """Where a comment is pinned, in a few words ("Page 3, marked area"); "" for a comment
         on the whole work."""
         ...
+
+
+@dataclass(frozen=True)
+class Part:
+    """One part of a work, as the addresses that serve the work's file hand it out."""
+
+    content: bytes
+    media_type: str
+
+
+@runtime_checkable
+class HasParts(Protocol):
+    """An artifact type whose work is shown one part at a time, such as the files of code
+    (ADR 0035). The addresses that serve a work's file also serve one part of it (`?part=`),
+    and the pages that show the work open at a part."""
+
+    def part(self, artifact: Artifact, name: str, raw_url: str) -> Part | None:
+        """The part called `name`, as a piece of a page; None if the work has no such part."""
+        ...
+
+    def render_html_at(self, artifact: Artifact, raw_url: str, part: str) -> str:
+        """Like `render_html`, opened at the part called `part`."""
+        ...
+
+    def part_of(self, selector: Mapping[str, str]) -> str:
+        """What to add to a page's address to open it where a comment is pinned
+        ("?part=src/app.py#L3"); "" for a comment on the whole work."""
+        ...
+
+
+def render_work(artifact_type: ArtifactType, artifact: Artifact, raw_url: str, part: str) -> str:
+    """The work as a page shows it, opened at `part` when its type has parts and one is asked."""
+    if part and isinstance(artifact_type, HasParts):
+        return artifact_type.render_html_at(artifact, raw_url, part)
+    return artifact_type.render_html(artifact, raw_url)
+
+
+@runtime_checkable
+class ClaimsFiles(Protocol):
+    """An artifact type that can tell from a file that the file is its kind, so a person
+    who hands over a file need not say what it is (Request a review, ADR 0018)."""
+
+    def claims(self, upload: Upload) -> bool: ...
 
 
 @runtime_checkable

@@ -11,8 +11,11 @@ from peerview.application.artifacts import (
     ArtifactError,
     ArtifactRegistry,
     ArtifactType,
+    HasParts,
     NamesPlaces,
+    Part,
     anonymous_copy,
+    render_work,
 )
 from peerview.application.criteria import CriterionError, CriterionRegistry
 from peerview.application.identity_mask import IdentityMask
@@ -63,6 +66,7 @@ class AnnotationView:
     author_label: str
     can_delete: bool
     place: str = ""  # where it is pinned, when the type names places ("Page 3", ADR 0032)
+    href: str = ""  # what opens the page at that place, when the work has parts (ADR 0035)
 
 
 @dataclass(frozen=True)
@@ -149,8 +153,10 @@ class ReviewsService:
         *,
         draft: Mapping[str, str] | None = None,
         errors: Mapping[str, str] | None = None,
+        part: str = "",
     ) -> Workspace:
-        """Everything the review page shows. `draft` and `errors` re-show unsaved answers."""
+        """Everything the review page shows. `draft` and `errors` re-show unsaved answers;
+        `part` opens work that has parts at one of them (a file of code, ADR 0035)."""
         access = self._access(actor, task_id)
         task, round_, call = access.task, access.round, access.call
         submission = self._calls.get_submission(task.submission_id)
@@ -180,7 +186,7 @@ class ReviewsService:
             revision,
             round_,
             artifact_type,
-            artifact_type.render_html(revision.artifact, raw_url),
+            render_work(artifact_type, revision.artifact, raw_url, part),
             raw_url,
             questions,
             rubric_name,
@@ -210,6 +216,23 @@ class ReviewsService:
         except ArtifactError:
             logger.warning("Could not make an anonymous copy of a revision for its reviewer")
             raise NotFound from None
+
+    def raw_part(self, actor: UserId, task_id: TaskId, name: str) -> Part:
+        """One part of the work a task points at (a file of code, ADR 0035), as a piece of the
+        review page."""
+        revision = self.raw(actor, task_id)
+        kind = self._artifacts.get(revision.artifact.type_key)
+        found = None
+        if isinstance(kind, HasParts):
+            found = kind.part(revision.artifact, name, f"/tasks/{task_id}/raw")
+        if found is None:
+            raise NotFound
+        return found
+
+    def place_href(self, actor: UserId, task_id: TaskId, selector: Mapping[str, str]) -> str:
+        """What to add to the review page's address to open it where a comment is pinned."""
+        kind = self._artifacts.get(self._access(actor, task_id).call.artifact_type)
+        return kind.part_of(selector) if isinstance(kind, HasParts) else ""
 
     # -- the review form --------------------------------------------------
 
@@ -428,6 +451,7 @@ class ReviewsService:
                 names.get(a.created_by, "Unknown"),
                 access.can_edit,
                 kind.place_of(a.selector) if isinstance(kind, NamesPlaces) else "",
+                kind.part_of(a.selector) if isinstance(kind, HasParts) else "",
             )
             for a in found
         ]
