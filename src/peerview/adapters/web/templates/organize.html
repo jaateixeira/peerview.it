@@ -42,6 +42,8 @@
       <p class="hint">Either way, an author needs a name and a verified email address.</p>
     </fieldset>
 
+    {% include "_vote_fields.html" %}
+
     {% if words %}
     <fieldset class="card step">
       <legend>Who is it for?</legend>
@@ -56,8 +58,8 @@
     {% endif %}
 
     <button class="btn btn-big" type="submit">Create the call for authors</button>
-    <p class="hint">Next you get the link to send. The review round, its rubric and its
-      reviewers come after, when work has come in.</p>
+    <p class="hint">Next you get the link to send. The review round, its reviewers and any
+      further questions for them come after, when work has come in.</p>
   </form>
 </section>
 {% endblock %}

@@ -1,21 +1,27 @@
 """Request a review in one step (ADR 0018): space, file and invitations, then send."""
 
 from datetime import UTC, datetime, time, timedelta
+from itertools import count
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from peerview.adapters.persistence.memory_rubrics import InMemoryRubricRepository
 from peerview.application.artifacts import ArtifactError, Upload
+from peerview.application.criteria import CriterionRegistry
 from peerview.application.ports import MailError
 from peerview.application.quick_review import (
     InvalidReviewRequest,
     QuickReviewService,
     ReviewRequest,
 )
+from peerview.application.rubrics import RubricsService
 from peerview.application.tenancy import VerificationRequired
 from peerview.domain.identity import Email, User, UserId
+from peerview.domain.rubrics import VoteScale
 from peerview.domain.tenancy import OrgRole, Role
 from peerview.plugins.code import CodeArtifact
+from peerview.plugins.criteria import TextCriterion, VoteCriterion
 from peerview.plugins.webpage import WebPageArtifact
 from tests.unit.test_code_artifact import zip_of
 from tests.unit.test_invitations_service import InviteWorld, Outbox
@@ -35,8 +41,17 @@ class QuickWorld(InviteWorld):
             self.c._artifacts.register(WebPageArtifact(self.pages))
         quinn = User(QUINN, "Quinn", Email("quinn@x.fi"), quinn_verified, frozenset(), False)
         self.users.add_user(quinn, None)
+        self.criteria = CriterionRegistry([TextCriterion(), VoteCriterion()])
+        ids = count(1)
+        self.rub = RubricsService(
+            InMemoryRubricRepository(),
+            self.c._repo,
+            self.t,
+            self.criteria,
+            lambda: f"rb{next(ids)}",
+        )
         self.q = QuickReviewService(
-            self.t, self.c, self.rr, self.iv, self.c._artifacts, self.users, self.clock
+            self.t, self.c, self.rr, self.iv, self.c._artifacts, self.users, self.clock, self.rub
         )
 
     def request(self, **kw) -> ReviewRequest:
@@ -209,3 +224,32 @@ def test_a_reviewer_who_opens_the_link_finds_the_work():
     done = w.q.request_review(QUINN, w.request(send_emails=False, reviewers=(Email("rita@x.fi"),)))
     w.iv.accept(UserId("rita"), done.invites[0].token)
     assert w.titles(UserId("rita"), done.space_id) == ["My thesis"]
+
+
+# --- a statement and a vote (ADR 0036) ---------------------------------------------------------
+
+
+def test_asking_for_a_statement_and_a_vote_gives_the_review_its_two_questions(w: QuickWorld):
+    scale = VoteScale("0", "3", "Reject", "Accept")
+    done = w.q.request_review(QUINN, w.request(vote=scale, send_emails=False))
+    call = w.c.call_view(QUINN, done.call_id).call
+    assert call.rubric_id is not None
+    statement, vote = w.rub.rubric_view(QUINN, call.rubric_id).criteria
+    assert (statement.criterion.title, statement.criterion.type_key) == ("Statement", "text")
+    assert statement.criterion.required and vote.criterion.required
+    assert vote.criterion.config == {
+        "min": 0,
+        "max": 3,
+        "low_label": "Reject",
+        "high_label": "Accept",
+    }
+    assert vote.summary == "0 to 3"
+    plain = w.q.request_review(QUINN, w.request(title="Plain", send_emails=False))
+    assert w.c.call_view(QUINN, plain.call_id).call.rubric_id is None
+
+
+def test_a_vote_range_that_cannot_work_is_refused_before_anything_is_made(w: QuickWorld):
+    for scale in (VoteScale("2", "2"), VoteScale("a", "b"), VoteScale("0", "50")):
+        with pytest.raises(InvalidReviewRequest, match="vote"):
+            w.q.request_review(QUINN, w.request(vote=scale))
+    assert w.t.my_organizations(QUINN) == []

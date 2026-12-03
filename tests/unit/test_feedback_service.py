@@ -301,3 +301,27 @@ def test_text_work_shows_quotes_and_no_drawing(w: FeedbackWorld):
     [review] = w.sam_feedback().reviews
     assert [(n.quote, n.place, n.pin) for n in review.notes] == [(word, "", None)]
     assert w.sam_feedback().work_html == ""
+
+
+# --- the votes of a round, summed up (ADR 0036) -------------------------------------------------
+
+
+def test_the_author_sees_each_vote_and_the_rounds_total_and_average(w: FeedbackWorld):
+    rubric_id = w.c.call_view(TINA, w.call.id).call.rubric_id
+    assert rubric_id is not None
+    vote = w.rub.add_criterion(
+        TINA, rubric_id, type_key="vote", title="Vote", raw_config={"min": "-2", "max": "2"}
+    )
+    r = w.new_round(release_key="complete_or_due")
+    sue_task, pat_task = w.assign(r, SAM, SUE, PAT)
+    w.rv.save(SUE, sue_task.id, {**w.answers(), vote.id: "2"}, 0, submit=True)
+    assert w.fb.feedback(TINA, w.subs[SAM].id).rounds[0].tallies == [("Vote", "+2")]
+    assert w.sam_feedback().tallies == []  # not released yet: one review is missing
+    w.rv.save(PAT, pat_task.id, {**w.answers(), vote.id: "-1"}, 0, submit=True)
+    feedback = w.sam_feedback()
+    assert feedback.tallies == [("Vote", "+2, \u22121 \u00b7 total +1 \u00b7 average +0.5")]
+    assert [a.text for rv in feedback.reviews for a in rv.answers if a.title == "Vote"] == [
+        "+2 (\u22122 to +2)",
+        "\u22121 (\u22122 to +2)",
+    ]
+    assert not hasattr(w.rv.workspace(SUE, sue_task.id), "tallies")  # reviewers see no summary

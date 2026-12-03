@@ -13,6 +13,9 @@
     <h2>Round {{ r.number }}</h2>
     <p>{{ f.handed_in }} of {{ f.expected }} review{{ '' if f.expected == 1 else 's' }} handed in.
       {% if f.released %}Authors can read them.{% else %}Authors see them {{ f.rule_label | lower }}{% if r.closes_at %} (due {{ r.closes_at|when }}){% endif %}.{% endif %}</p>
+    {% for question, summary in f.tallies %}
+    <p class="tally"><strong>{{ question }}:</strong> {{ summary }}</p>
+    {% endfor %}
     {% if f.work_html %}
     <details class="pins-on-work">
       <summary>{{ f.work_label }}</summary>

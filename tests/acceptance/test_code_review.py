@@ -53,6 +53,8 @@ def test_a_reviewer_comments_on_lines_of_code_and_the_author_finds_them_there(
     # Maya hands over a zip and one reviewer; she sends the link herself
     request.title("Kale counter")
     request.attach("kale-main.zip", zip_of(FILES, prefix="kale-main/"), "application/zip")
+    # Code ticks "a statement and a vote" for her (ADR 0036); here she wants comments only
+    page.get_by_label("Ask each reviewer for a final statement and a vote").uncheck()
     request.type_reviewers(rita)
     request.send()
     expect(page.get_by_role("heading", name="Ready!")).to_be_visible()

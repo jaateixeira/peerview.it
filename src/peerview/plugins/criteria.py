@@ -1,8 +1,8 @@
-"""Built-in criterion types: numeric scale, named levels, yes/no, free text."""
+"""Built-in criterion types: numeric scale, vote, named levels, yes/no, free text."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from html import escape
 from typing import Any
 
@@ -10,6 +10,8 @@ from peerview.application.criteria import CriterionError, Field
 
 MAX_LEVELS = 8
 MAX_SCALE = 100
+MAX_VOTE_STEPS = 21  # numbers to choose from: -10 to +10 at most
+MAX_VOTE_LABEL = 60
 
 
 def _int(raw: Mapping[str, str], name: str, label: str) -> int:
@@ -137,6 +139,122 @@ class LevelsCriterion:
             label, descriptor = level["label"], level["descriptor"]
             return f"{label}: {descriptor}" if descriptor else label
         return value
+
+
+def _signed(number: float, signs: bool) -> str:
+    """A number as a person reads it: with its sign on a range that goes below zero, and one
+    decimal only when it has one."""
+    if number == 0:
+        return "0"
+    size = f"{abs(number):.1f}".removesuffix(".0")
+    if number < 0:
+        return f"\u2212{size}"
+    return f"+{size}" if signs else size
+
+
+class VoteCriterion:
+    """One number on a range the person asking sets, which may go below zero (-2 to +2), with
+    words for what its two ends mean (ADR 0036). The reviewer presses one of the numbers."""
+
+    key = "vote"
+    label = "Vote"
+    fields = (
+        Field("min", "Lowest value", "int", "-2"),
+        Field("max", "Highest value", "int", "2"),
+        Field("low_label", "What the lowest value means", "text", "", "Optional."),
+        Field("high_label", "What the highest value means", "text", "", "Optional."),
+    )
+
+    def parse_config(self, raw: Mapping[str, str]) -> dict[str, Any]:
+        settings = dict(raw)
+        if not (settings.get("min") or "").strip() and not (settings.get("max") or "").strip():
+            settings.update({"min": "-2", "max": "2"})  # nothing chosen: the usual range
+        low = _int(settings, "min", "The lowest vote")
+        high = _int(settings, "max", "The highest vote")
+        if high <= low:
+            raise CriterionError("The highest vote must be larger than the lowest.")
+        if low < -MAX_SCALE or high > MAX_SCALE:
+            raise CriterionError(f"Votes go from -{MAX_SCALE} to {MAX_SCALE} at most.")
+        if high - low + 1 > MAX_VOTE_STEPS:
+            raise CriterionError(f"A vote may have at most {MAX_VOTE_STEPS} values to choose from.")
+        labels = {name: (raw.get(name) or "").strip() for name in ("low_label", "high_label")}
+        if any(len(text) > MAX_VOTE_LABEL for text in labels.values()):
+            raise CriterionError(f"What a vote means can have up to {MAX_VOTE_LABEL} characters.")
+        return {"min": low, "max": high, **labels}
+
+    def to_form(self, config: Mapping[str, Any]) -> dict[str, str]:
+        return {
+            name: str(config.get(name, "")) for name in ("min", "max", "low_label", "high_label")
+        }
+
+    def max_score(self, config: Mapping[str, Any]) -> int | None:
+        return int(config["max"])
+
+    @staticmethod
+    def _signs(config: Mapping[str, Any]) -> bool:
+        return int(config["min"]) < 0
+
+    def describe(self, config: Mapping[str, Any]) -> str:
+        signs = self._signs(config)
+        return f"{_signed(int(config['min']), signs)} to {_signed(int(config['max']), signs)}"
+
+    def render_html(self, config: Mapping[str, Any], name: str, value: str = "") -> str:
+        field, signs = escape(name, quote=True), self._signs(config)
+        steps = "".join(
+            f'<label class="vote-step"><input type="radio" name="{field}" value="{n}"'
+            f"{' checked' if value == str(n) else ''}> <span>{_signed(n, signs)}</span></label>"
+            for n in range(int(config["min"]), int(config["max"]) + 1)
+        )
+        ends = " · ".join(
+            f"{_signed(int(config[end]), signs)} = {escape(str(config.get(label, '')))}"
+            for end, label in (("min", "low_label"), ("max", "high_label"))
+            if config.get(label)
+        )
+        meaning = f'<p class="vote-ends"><small>{ends}</small></p>' if ends else ""
+        return f'<div class="vote">{steps}</div>{meaning}'
+
+    def check_answer(self, config: Mapping[str, Any], raw: str) -> str:
+        raw = raw.strip().replace("\u2212", "-")
+        if not raw:
+            return ""
+        try:
+            number = int(raw)
+        except ValueError:
+            raise CriterionError("Choose one of the numbers.") from None
+        if not int(config["min"]) <= number <= int(config["max"]):
+            raise CriterionError(f"Vote between {self.describe(config)}.".replace(" to ", " and "))
+        return str(number)
+
+    def score(self, config: Mapping[str, Any], value: str) -> int | None:
+        return int(value)
+
+    def answer_text(self, config: Mapping[str, Any], value: str) -> str:
+        try:
+            number = int(value)
+        except ValueError:
+            return value
+        label = ""
+        if number == int(config["min"]):
+            label = str(config.get("low_label", ""))
+        elif number == int(config["max"]):
+            label = str(config.get("high_label", ""))
+        said = _signed(number, self._signs(config))
+        return f"{said}{': ' + label if label else ''} ({self.describe(config)})"
+
+    def tally(self, config: Mapping[str, Any], values: Sequence[str]) -> str:
+        """Each vote, then their total and their average: `+2, -1, +1 · total +2 · average +0.7`."""
+        votes: list[int] = []
+        for value in values:
+            try:
+                votes.append(int(value))
+            except ValueError:
+                continue
+        signs = self._signs(config)
+        listed = ", ".join(_signed(v, signs) for v in votes)
+        if len(votes) < 2:
+            return listed
+        average = round(sum(votes) / len(votes), 1)
+        return f"{listed} · total {_signed(sum(votes), signs)} · average {_signed(average, signs)}"
 
 
 class YesNoCriterion:

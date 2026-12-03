@@ -3,6 +3,8 @@
 <label class="field">{{ f.label }}
   {% if f.kind == 'lines' %}
   <textarea name="cfg_{{ f.name }}" rows="5">{{ (values or {}).get(f.name, f.default) }}</textarea>
+  {% elif f.kind == 'text' %}
+  <input type="text" name="cfg_{{ f.name }}" maxlength="200" value="{{ (values or {}).get(f.name, f.default) }}">
   {% else %}
   <input type="number" name="cfg_{{ f.name }}" value="{{ (values or {}).get(f.name, f.default) }}">
   {% endif %}

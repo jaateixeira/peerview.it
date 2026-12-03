@@ -7,7 +7,7 @@ branches on a type key.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -20,7 +20,7 @@ class CriterionError(ValueError):
 class Field:
     name: str
     label: str
-    kind: Literal["int", "lines"]
+    kind: Literal["int", "lines", "text"]
     default: str = ""
     help: str = ""
 
@@ -69,6 +69,17 @@ class ShowsAnswers(Protocol):
 
     def answer_text(self, config: Mapping[str, Any], value: str) -> str:
         """Plain text (the page escapes it), for example `4 (1 to 5)` or `Good`."""
+        ...
+
+
+@runtime_checkable
+class Tallies(Protocol):
+    """A criterion type whose answers to one question, from the reviews of one round, can be
+    summed up in a line for the people who read them (the votes of a round, ADR 0036)."""
+
+    def tally(self, config: Mapping[str, Any], values: Sequence[str]) -> str:
+        """Plain text (the page escapes it), for example `+2, -1 · total +1 · average +0.5`;
+        "" when there is nothing to sum up."""
         ...
 
 

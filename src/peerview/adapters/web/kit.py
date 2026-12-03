@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import mimetypes
 from contextvars import ContextVar
+from dataclasses import dataclass
 from html import escape
 
 from fastapi.responses import HTMLResponse
@@ -21,9 +22,29 @@ from peerview.adapters.web.session import (
     set_csrf_cookie,
 )
 from peerview.application.artifacts import Part
+from peerview.domain.rubrics import DEFAULT_VOTE, VoteScale
 
 # Why this request's form was refused, so forbidden() can say it (one value per request task).
 _refusal: ContextVar[FormRefusal | None] = ContextVar("form_refusal", default=None)
+
+
+@dataclass
+class VoteFields:
+    """The fields of "A statement and a vote" as typed; the drafts of the pages that offer it
+    carry them, so the form shows them again when something needs fixing."""
+
+    vote: bool = False
+    vote_low: str = DEFAULT_VOTE.low
+    vote_high: str = DEFAULT_VOTE.high
+    vote_low_label: str = DEFAULT_VOTE.low_label
+    vote_high_label: str = DEFAULT_VOTE.high_label
+
+    @property
+    def scale(self) -> VoteScale | None:
+        """The range to ask for, or None when the box is not ticked."""
+        if not self.vote:
+            return None
+        return VoteScale(self.vote_low, self.vote_high, self.vote_low_label, self.vote_high_label)
 
 
 class WebKit:
@@ -81,6 +102,18 @@ class WebKit:
             f"<!doctype html><title>Form refused</title><p>{message}</p>"
             f'<p><a href="{origin}/">Open peerview.it at {origin}</a></p>',
             403,
+        )
+
+    @staticmethod
+    def vote_fields(form: FormData) -> VoteFields:
+        """What the person set under "A statement and a vote" (ADR 0036)."""
+        usual = VoteFields()
+        return VoteFields(
+            form.get("vote") == "on",
+            WebKit.text(form, "vote_low").strip() or usual.vote_low,
+            WebKit.text(form, "vote_high").strip() or usual.vote_high,
+            WebKit.text(form, "vote_low_label").strip()[:200],
+            WebKit.text(form, "vote_high_label").strip()[:200],
         )
 
     @staticmethod

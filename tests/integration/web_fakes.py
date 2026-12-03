@@ -58,6 +58,7 @@ from peerview.plugins.criteria import (
     LevelsCriterion,
     NumericCriterion,
     TextCriterion,
+    VoteCriterion,
     YesNoCriterion,
 )
 from peerview.plugins.pdf import PdfArtifact
@@ -188,7 +189,7 @@ def make_harness(
     )
     rubric_repo = InMemoryRubricRepository()
     criteria = CriterionRegistry(
-        [NumericCriterion(), LevelsCriterion(), YesNoCriterion(), TextCriterion()]
+        [NumericCriterion(), LevelsCriterion(), YesNoCriterion(), TextCriterion(), VoteCriterion()]
     )
     artifacts = ArtifactRegistry([TextArtifact(), PdfArtifact(), web, CodeArtifact()])
     rubrics = RubricsService(
@@ -241,7 +242,9 @@ def make_harness(
         outbox, base_url, clock, artifacts=artifacts,
     )  # fmt: skip
     reviews.when_handed_in(feedback.handed_in)
-    quick = QuickReviewService(tenancy, calls, rounds, invitations, artifacts, users, clock)
+    quick = QuickReviewService(
+        tenancy, calls, rounds, invitations, artifacts, users, clock, rubrics
+    )
     ai_repo, ai_writer, ai_jobs = InMemoryAiReviewRepository(), FakeWriter(), Jobs()
     credits = CreditsService(
         InMemoryCreditRepository(), users, [CreditPack("pri_5", 5), CreditPack("pri_10", 10)],
@@ -264,7 +267,7 @@ def make_harness(
         prepared=PreparedRequestsService(
             prepared_repo, lambda: secrets.token_urlsafe(32), clock
         ),
-        organize=OrganizeService(tenancy, calls, users, clock),
+        organize=OrganizeService(tenancy, calls, users, clock, rubrics),
         ai=ai if with_ai else None,
         credits=credits,
         feedback=feedback,

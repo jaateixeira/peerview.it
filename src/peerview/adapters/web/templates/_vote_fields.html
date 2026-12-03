@@ -1,0 +1,29 @@
+{# Asking every reviewer for a statement and a vote (ADR 0036). Needs `draft` with `vote`,
+   `vote_low`, `vote_high`, `vote_low_label` and `vote_high_label`. The box is ticked for the
+   person when the work is code, by static/js/vote.js, until they decide themselves. #}
+<fieldset class="card step">
+  <legend>A statement and a vote</legend>
+  <label class="check">
+    <input type="checkbox" name="vote" data-vote-for-code{% if draft.vote %} checked{% endif %}>
+    Ask each reviewer for a final statement and a vote
+  </label>
+  <div class="field-pair">
+    <label class="field">Votes go from
+      <input type="number" name="vote_low" value="{{ draft.vote_low }}" min="-100" max="100" step="1">
+    </label>
+    <label class="field">to
+      <input type="number" name="vote_high" value="{{ draft.vote_high }}" min="-100" max="100" step="1">
+    </label>
+  </div>
+  <div class="field-pair">
+    <label class="field">The lowest vote means <small>(optional)</small>
+      <input type="text" name="vote_low_label" value="{{ draft.vote_low_label }}" maxlength="60">
+    </label>
+    <label class="field">The highest vote means <small>(optional)</small>
+      <input type="text" name="vote_high_label" value="{{ draft.vote_high_label }}" maxlength="60">
+    </label>
+  </div>
+  <p class="hint">Each reviewer ends the review with a few sentences and one number. You see
+    every vote, their total and their average; reviewers do not see each other's. The box is
+    ticked for you when the work is code.</p>
+</fieldset>
