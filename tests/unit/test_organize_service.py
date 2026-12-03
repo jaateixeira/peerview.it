@@ -2,14 +2,20 @@
 link, ready to send."""
 
 from datetime import timedelta
+from itertools import count
 
 import pytest
 
+from peerview.adapters.persistence.memory_rubrics import InMemoryRubricRepository
+from peerview.application.criteria import CriterionRegistry
 from peerview.application.organize import InvalidPlan, OrganizeService, ReviewPlan
+from peerview.application.rubrics import RubricsService
 from peerview.domain.calls import CallAccess
 from peerview.domain.identity import Email, User, UserId
 from peerview.domain.policy import Action, VerificationPolicy
+from peerview.domain.rubrics import DEFAULT_VOTE, VoteScale
 from peerview.domain.tenancy import OrgRole, Role
+from peerview.plugins.criteria import TextCriterion, VoteCriterion
 from tests.unit.test_invitations_service import InviteWorld
 
 QUINN = UserId("quinn")  # signed up a minute ago: no organization yet
@@ -20,7 +26,15 @@ class OrganizeWorld(InviteWorld):
         super().__init__(*args, **kw)
         quinn = User(QUINN, "Quinn", Email("quinn@x.fi"), quinn_verified, frozenset(), False)
         self.users.add_user(quinn, None)
-        self.o = OrganizeService(self.t, self.c, self.users, self.clock)
+        ids = count(1)
+        self.rub = RubricsService(
+            InMemoryRubricRepository(),
+            self.c._repo,
+            self.t,
+            CriterionRegistry([TextCriterion(), VoteCriterion()]),
+            lambda: f"rb{next(ids)}",
+        )
+        self.o = OrganizeService(self.t, self.c, self.users, self.clock, self.rub)
 
     def plan(self, **kw) -> ReviewPlan:
         return ReviewPlan(**{"title": "Essay one", "artifact_type": "text", **kw})
@@ -133,3 +147,24 @@ def test_a_closing_time_in_the_past_is_refused(w: OrganizeWorld):
 def test_a_stranger_is_refused(w: OrganizeWorld):
     with pytest.raises(InvalidPlan, match="Log in"):
         w.o.organize(UserId("nobody"), w.plan())
+
+
+# --- a statement and a vote (ADR 0036) ---------------------------------------------------------
+
+
+def test_a_call_can_ask_every_reviewer_for_a_statement_and_a_vote(w: OrganizeWorld):
+    done = w.o.organize(QUINN, w.plan(vote=DEFAULT_VOTE))
+    call = w.c.call_view(QUINN, done.call_id).call
+    assert call.rubric_id is not None
+    view = w.rub.rubric_view(QUINN, call.rubric_id)
+    assert view.rubric.name == "Statement and vote"
+    assert [c.criterion.title for c in view.criteria] == ["Statement", "Vote"]
+    assert view.criteria[1].summary == "\u22122 to +2"
+    plain = w.o.organize(QUINN, w.plan(title="Essay two"))
+    assert w.c.call_view(QUINN, plain.call_id).call.rubric_id is None
+
+
+def test_a_vote_range_that_cannot_work_stops_the_plan_before_anything_is_made(w: OrganizeWorld):
+    with pytest.raises(InvalidPlan, match="vote"):
+        w.o.organize(QUINN, w.plan(vote=VoteScale("5", "1")))
+    assert w.t.my_organizations(QUINN) == []

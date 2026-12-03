@@ -43,6 +43,7 @@ text = "peerview.plugins.text:TextArtifact"
 pdf = "peerview.plugins.pdf:PdfArtifact"
 webpage = "peerview.plugins.webpage:WebPageArtifact"
 numeric = "peerview.plugins.criteria:NumericCriterion"
+vote = "peerview.plugins.criteria:VoteCriterion"
 levels = "peerview.plugins.criteria:LevelsCriterion"
 yes_no = "peerview.plugins.criteria:YesNoCriterion"
 criterion_text = "peerview.plugins.criteria:TextCriterion"
@@ -83,6 +84,8 @@ line-length = 100
 src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# A vote below zero is shown with a real minus sign (ADR 0036), and tests say so.
+allowed-confusables = ["−"]
 
 [tool.pyright]
 include = ["src", "tests"]

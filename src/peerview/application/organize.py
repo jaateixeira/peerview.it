@@ -2,8 +2,9 @@
 
 For someone who organizes the review of work that other people will submit: one request makes
 the review space and publishes the call for authors, and hands back the link to send them. The
-round, the rubric and the reviewers come afterwards, on the pages that already exist. It
-composes the other services; it adds no rules of its own.
+round, the rubric and the reviewers come afterwards, on the pages that already exist; a
+statement and a vote at the end of every review can be asked for here (ADR 0036). It composes
+the other services; it adds no rules of its own.
 """
 
 from __future__ import annotations
@@ -13,7 +14,9 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from peerview.application.calls import CallsService, ShareLimitReached
+from peerview.application.criteria import CriterionError
 from peerview.application.ports import UserRepository
+from peerview.application.rubrics import RubricsService
 from peerview.application.tenancy import TenancyService, VerificationRequired
 from peerview.domain.calls import (
     CallAccess,
@@ -24,6 +27,7 @@ from peerview.domain.calls import (
     clean_title,
 )
 from peerview.domain.identity import UserId
+from peerview.domain.rubrics import VoteScale, statement_and_vote
 from peerview.domain.tenancy import MAX_NAME_LENGTH, OrgId, OrgRole, SpaceId, get_preset
 
 GENERAL_PRESET = "general"
@@ -41,6 +45,7 @@ class ReviewPlan:
     access: CallAccess = CallAccess.PROTECTED
     closes_at: datetime | None = None  # when the call stops accepting work
     preset_key: str = GENERAL_PRESET  # the words to use; only for a first organization
+    vote: VoteScale | None = None  # every review ends with a statement and a vote (ADR 0036)
 
 
 @dataclass(frozen=True)
@@ -60,7 +65,9 @@ class OrganizeService:
         calls: CallsService,
         users: UserRepository,
         now: Callable[[], datetime],
+        rubrics: RubricsService,
     ) -> None:
+        self._rubrics = rubrics
         self._tenancy = tenancy
         self._calls = calls
         self._users = users
@@ -84,6 +91,12 @@ class OrganizeService:
             raise InvalidPlan("Choose a kind of work.")
         if plan.closes_at is not None and plan.closes_at <= self._now():
             raise InvalidPlan("That closing time has passed. Choose a later one, or none.")
+        ending = statement_and_vote(plan.vote) if plan.vote is not None else None
+        if ending is not None:
+            try:
+                self._rubrics.check_template(ending)
+            except CriterionError as error:
+                raise InvalidPlan(f"Check the vote: {error}") from None
         org_id = self._owned(actor)
         if org_id is None and get_preset(plan.preset_key) is None:
             raise InvalidPlan("Choose which words to use.")
@@ -97,6 +110,9 @@ class OrganizeService:
             artifact_type=plan.artifact_type, closes_at=plan.closes_at, published=True,
             access=plan.access,
         )  # fmt: skip
+        if ending is not None:
+            rubric = self._rubrics.create_from(actor, space.id, ending)
+            self._rubrics.attach(actor, call.id, rubric.id)
         token, problem = None, None
         if plan.access is CallAccess.PROTECTED:
             token, problem = self._first_link(actor, call.id)

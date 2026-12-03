@@ -304,6 +304,19 @@ details.card { border-top: 1px solid var(--color-line); }
   font-style: normal; box-shadow: 0 0 0 1px var(--color-accent-ink); }
 .pdf-pin .pin-number { position: absolute; top: -.8em; left: -.8em; }
 .pdf-open { margin-top: var(--space-2); font-size: var(--text-small); }
+/* A vote (ADR 0036): one number to press, on the range the person asking set. */
+.vote { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.vote-step { position: relative; display: inline-flex; }
+.vote-step input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.vote-step span { display: inline-block; min-width: 3.2em; padding: var(--space-2) var(--space-3);
+  text-align: center; font: 700 1rem/1.4 var(--font-mono); border: 1.5px solid var(--color-ink);
+  border-radius: var(--radius-s); background: var(--color-surface); }
+.vote-step input:hover + span { background: var(--color-sunken); }
+.vote-step input:checked + span { background: var(--color-accent); color: var(--color-accent-ink); }
+.vote-step input:focus-visible + span { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.vote-step input:disabled + span { opacity: .6; }
+.vote-ends { margin: var(--space-2) 0 0; }
+.tally { margin: 0; }
 /* Code under review (ADR 0035): a list of files and one file at a time, its lines numbered.
    The review form sits under the code, so the code has the width of the page. */
 .workspace:has(.code-browser) { grid-template-columns: minmax(0, 1fr); }

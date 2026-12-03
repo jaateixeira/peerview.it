@@ -31,6 +31,7 @@ class SqlPreparedRequestRepository:
             "due_time": prepared.due_time,
             "ai_models": list(prepared.ai_models),
             "hide_author": prepared.hide_author,
+            "vote": list(prepared.vote),
         }
         with self._engine.begin() as conn:
             conn.execute(
@@ -58,6 +59,7 @@ class SqlPreparedRequestRepository:
             data["message"], data["due"], _utc(row.created_at), _utc(row.expires_at),
             data.get("source", ASSISTANT), row.file_name or "", content, data.get("due_time", ""),
             tuple(data.get("ai_models", ())), bool(data.get("hide_author", False)),
+            tuple(str(part) for part in data.get("vote", ())),
         )  # fmt: skip
 
     def delete(self, token_hash: str) -> None:

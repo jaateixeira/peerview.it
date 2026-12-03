@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, time, tzinfo
 from pathlib import PurePath
 from urllib.parse import quote
@@ -16,7 +16,7 @@ from starlette.responses import Response
 
 from peerview.adapters.web.ai_routes import choices_context, choices_from, upload_from
 from peerview.adapters.web.calls_routes import MAX_BODY_BYTES
-from peerview.adapters.web.kit import WebKit
+from peerview.adapters.web.kit import VoteFields, WebKit
 from peerview.adapters.web.limits import RateLimiter
 from peerview.adapters.web.local_time import BadTime, parse_day_time, viewer_zone
 from peerview.adapters.web.pages_routes import check_page
@@ -54,7 +54,7 @@ READ_LIMIT = 10_000_001
 
 
 @dataclass
-class Draft:
+class Draft(VoteFields):
     """What the person has typed so far; shown again when something needs fixing."""
 
     title: str = ""
@@ -67,6 +67,17 @@ class Draft:
     due_time: str = "16:00"
     send_emails: bool = True
     hide_author: bool = False  # double-anonymous: reviewers do not see the author (ADR 0029)
+
+
+def vote_to_keep(draft: VoteFields) -> tuple[str, ...]:
+    """The vote a visitor asked for, to keep while they sign in; () when the box is not ticked."""
+    if not draft.vote:
+        return ()
+    return (draft.vote_low, draft.vote_high, draft.vote_low_label, draft.vote_high_label)
+
+
+def kept_vote(kept: tuple[str, ...]) -> VoteFields:
+    return VoteFields(True, *kept) if len(kept) == 4 else VoteFields()
 
 
 def emails_text(found: EmailList) -> str:
@@ -173,6 +184,7 @@ def build_quick_review_router(
             due_time=found.due_time or "16:00",
             kept_file=found.file_name if found.file_content is not None else "",
             hide_author=found.hide_author,
+            **asdict(kept_vote(found.vote)),
         )
         page, problem = (None, None)
         if found.web_address:
@@ -273,6 +285,7 @@ def build_quick_review_router(
                     file_content=picked[1] if picked else None,
                     ai_models=ai_models,  # the models only: keys are never kept
                     hide_author=draft.hide_author,
+                    vote=vote_to_keep(draft),
                 )
             )  # fmt: skip
         except InvalidPreparedRequest as problem:
@@ -300,6 +313,7 @@ def build_quick_review_router(
             due_time=kit.text(form, "due_time").strip() or "16:00",
             send_emails=kit.text(form, "send_emails") == "on",
             hide_author=kit.text(form, "anonymity") == "double_anonymous",
+            **asdict(kit.vote_fields(form)),
         )
 
         token = kit.text(form, "prepared")  # prepared by an assistant or kept for a visitor
@@ -387,6 +401,7 @@ def build_quick_review_router(
                         anonymity_key=(
                             "double_anonymous" if draft.hide_author else DEFAULT_ANONYMITY
                         ),
+                        vote=draft.scale,
                     ),
                 )
             )

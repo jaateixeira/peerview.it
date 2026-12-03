@@ -60,6 +60,9 @@ class PreparedRequest:
     due_time: str = ""  # "HH:MM" when a visitor chose another time than 16:00
     ai_models: tuple[str, ...] = ()  # AI models a visitor chose (ADR 0025); keys are never kept
     hide_author: bool = False  # hide the author's name from reviewers too (ADR 0029)
+    # a visitor asked for a statement and a vote (ADR 0036): the lowest and highest vote and
+    # what each means, as typed; empty when not asked
+    vote: tuple[str, ...] = ()
 
 
 class PreparedRequestRepository(Protocol):
@@ -139,6 +142,7 @@ class PreparedRequestsService:
         file_content: bytes | None = None,
         ai_models: Sequence[str] = (),
         hide_author: bool = False,
+        vote: Sequence[str] = (),
     ) -> str:
         """Keep a form filled in before signing in, file included, for an hour (ADR 0024).
         The form itself has checked what is cheap to check; the rest is checked on sending."""
@@ -154,6 +158,7 @@ class PreparedRequestsService:
             file_content, due_time.strip() if _TIME.fullmatch(due_time.strip()) else "",
             tuple(dict.fromkeys(m.strip()[:200] for m in ai_models if m.strip()))[:MAX_AI_MODELS],
             hide_author,
+            tuple(part.strip()[:200] for part in vote) if len(vote) == 4 else (),
         )  # fmt: skip
         return self._keep(prepared)
 

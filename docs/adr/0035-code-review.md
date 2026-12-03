@@ -28,7 +28,7 @@ The founder chose, question by question (2026-12-03):
 - **Request a review** takes code where it took a PDF or a text file. An archive is code. A single file is code when its name is a programming language's (`.py`, `.js`, `.c`, and so on); `.txt` and `.md` stay text.
 
 ## Planned next, in this order
-1. **A statement and a vote** at the end of a review, on a range the author or organizer sets, for every kind of work.
+1. **A statement and a vote** at the end of a review, on a range the author or organizer sets, for every kind of work. Done: ADR 0036.
 2. **A public git repository** as the source: peerview.it copies the files of one commit.
 3. **Changes between two versions** of the same work.
 

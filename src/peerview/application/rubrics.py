@@ -106,24 +106,50 @@ class RubricsService:
             )
             if template is None:
                 raise InvalidRubric("That template does not exist.")
-            for position, item in enumerate(template.criteria):
-                kind = self._registry.get(item.type_key)
-                criteria.append(
-                    Criterion(
-                        CriterionId(self._new_id()),
-                        rubric.org_id,
-                        rubric.id,
-                        position,
-                        item.title,
-                        item.guidance,
-                        item.type_key,
-                        kind.parse_config(item.raw_config),
-                        item.weight,
-                        item.required,
-                    )
-                )
+            criteria = self._criteria_from(rubric, template)
         self._repo.add_rubric(rubric, criteria)
         return rubric
+
+    def check_template(self, template: RubricTemplate) -> None:
+        """Raise CriterionError if a rubric made from this template would not work, so a
+        request that carries one can be refused before anything is made."""
+        for item in template.criteria:
+            self._registry.get(item.type_key).parse_config(item.raw_config)
+
+    def create_from(self, actor: UserId, space_id: SpaceId, template: RubricTemplate) -> Rubric:
+        """A rubric made from a template the caller built, such as a statement and a vote on
+        a range the person chose (ADR 0036)."""
+        view = self._manage_view(actor, space_id)
+        rubric = Rubric(
+            RubricId(self._new_id()),
+            view.space.org_id,
+            space_id,
+            clean_rubric_name(template.name),
+            clean_guidance(template.description),
+            actor,
+        )
+        self._repo.add_rubric(rubric, self._criteria_from(rubric, template))
+        return rubric
+
+    def _criteria_from(self, rubric: Rubric, template: RubricTemplate) -> list[Criterion]:
+        criteria: list[Criterion] = []
+        for position, item in enumerate(template.criteria):
+            kind = self._registry.get(item.type_key)
+            criteria.append(
+                Criterion(
+                    CriterionId(self._new_id()),
+                    rubric.org_id,
+                    rubric.id,
+                    position,
+                    item.title,
+                    item.guidance,
+                    item.type_key,
+                    kind.parse_config(item.raw_config),
+                    item.weight,
+                    item.required,
+                )
+            )
+        return criteria
 
     def rubric_view(self, actor: UserId, rubric_id: RubricId) -> RubricView:
         rubric = self._repo.get_rubric(rubric_id)

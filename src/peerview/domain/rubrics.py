@@ -103,6 +103,49 @@ class RubricTemplate:
     criteria: tuple[CriterionTemplate, ...]
 
 
+@dataclass(frozen=True)
+class VoteScale:
+    """What a person sets when they ask for a statement and a vote (ADR 0036): the range of
+    the vote and what its two ends mean, as they typed them."""
+
+    low: str = "-2"
+    high: str = "2"
+    low_label: str = "Needs major work"
+    high_label: str = "Ready as it is"
+
+
+DEFAULT_VOTE = VoteScale()
+
+
+def statement_and_vote(scale: VoteScale) -> RubricTemplate:
+    """The ready-made rubric that ends a review with a written statement and one vote."""
+    return RubricTemplate(
+        "statement_and_vote",
+        "Statement and vote",
+        "",
+        (
+            CriterionTemplate(
+                "Statement",
+                "Sum up your review in a few sentences: what should the author know first?",
+                "text",
+                {"max_length": "4000"},
+                weight=0,
+            ),
+            CriterionTemplate(
+                "Vote",
+                "",
+                "vote",
+                {
+                    "min": scale.low,
+                    "max": scale.high,
+                    "low_label": scale.low_label,
+                    "high_label": scale.high_label,
+                },
+            ),
+        ),
+    )
+
+
 _LEVELS = (
     "Not yet | The idea is missing or hard to follow\n"
     "Developing | Present, but needs more work\n"

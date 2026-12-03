@@ -19,15 +19,18 @@ from peerview.application.artifacts import (
     Upload,
 )
 from peerview.application.calls import CallsService, ShareLimitReached
+from peerview.application.criteria import CriterionError
 from peerview.application.invitations import InvitationsService
 from peerview.application.ports import MailError, UserRepository
 from peerview.application.rounds import RoundsService
+from peerview.application.rubrics import RubricsService
 from peerview.application.tenancy import TenancyService, VerificationRequired
 from peerview.domain.calls import CallAccess, CallId, InvalidCall, SubmissionId, clean_title
 from peerview.domain.identity import Email, UserId
 from peerview.domain.invitations import InvalidInvitation
 from peerview.domain.policy import Action
 from peerview.domain.rounds import DEFAULT_ANONYMITY, RoundId
+from peerview.domain.rubrics import VoteScale, statement_and_vote
 from peerview.domain.tenancy import MAX_NAME_LENGTH, OrgRole, Role, SpaceId
 
 DEFAULT_DAYS = 14
@@ -56,6 +59,7 @@ class ReviewRequest:
     due_time: time = DUE_TIME  # the time of day for the default due date
     zone: tzinfo = UTC  # the organizer's time zone, for the default due date
     anonymity_key: str = DEFAULT_ANONYMITY  # one of AUTHOR_ANONYMITY
+    vote: VoteScale | None = None  # every review ends with a statement and a vote (ADR 0036)
 
 
 def default_due(now: datetime, zone: tzinfo, at: time = DUE_TIME) -> datetime:
@@ -93,7 +97,9 @@ class QuickReviewService:
         artifacts: ArtifactRegistry,
         users: UserRepository,
         now: Callable[[], datetime],
+        rubrics: RubricsService,
     ) -> None:
+        self._rubrics = rubrics
         self._tenancy = tenancy
         self._calls = calls
         self._rounds = rounds
@@ -125,6 +131,12 @@ class QuickReviewService:
             title = clean_title(request.title.strip() or named[:200])
         except InvalidCall as error:
             raise InvalidReviewRequest(f"Give the review a title: {error}.") from None
+        ending = statement_and_vote(request.vote) if request.vote is not None else None
+        if ending is not None:
+            try:
+                self._rubrics.check_template(ending)
+            except CriterionError as error:
+                raise InvalidReviewRequest(f"Check the vote: {error}") from None
         if request.send_emails and not user.email_verified:
             raise VerificationRequired(Action.INVITE)  # the mail goes out in their name
 
@@ -135,6 +147,9 @@ class QuickReviewService:
             actor, space.id, title=title, artifact_type=kind, published=True,
             access=CallAccess.PROTECTED,
         )  # fmt: skip
+        if ending is not None:  # every review ends with a statement and a vote (ADR 0036)
+            rubric = self._rubrics.create_from(actor, space.id, ending)
+            self._rubrics.attach(actor, call.id, rubric.id)
         submission = self._calls.submit(actor, call.id, title=title, upload=upload)
         round_ = self._rounds.create_round(
             actor, call.id, per_submission=min(len(request.reviewers), 5),

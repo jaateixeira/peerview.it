@@ -11,11 +11,16 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from peerview.application.artifacts import ArtifactRegistry, NamesPlaces
-from peerview.application.criteria import CriterionRegistry, UnknownCriterionType, answer_text
+from peerview.application.criteria import (
+    CriterionRegistry,
+    Tallies,
+    UnknownCriterionType,
+    answer_text,
+)
 from peerview.application.identity_mask import IdentityMask
 from peerview.application.ports import (
     CallRepository,
@@ -79,6 +84,8 @@ class RoundFeedback:
     rule_label: str
     work_html: str = ""  # the reviewed work with its numbered pins, when comments have places
     work_label: str = ""  # what opens it: "Show the comments on the pages"
+    # (question, summary) of the answers that can be summed up: the votes of the round
+    tallies: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
 
 
 @dataclass(frozen=True)
@@ -174,6 +181,7 @@ class FeedbackService:
                     RELEASE_OPTIONS[round_.release_key],
                     work_html,
                     places.pinned_view if places and work_html else "",
+                    self._tallies(call, standing) if shown else [],
                 )
             )
         return FeedbackView(submission, call, self._mask.name(submission.author), organizer, rounds)
@@ -323,6 +331,26 @@ class FeedbackService:
         kind = self._artifacts.get(call.artifact_type)
         raw = f"/submissions/{submission.id}/revisions/{shown}/raw"
         return numbered, kind.render_html(revision.artifact, raw)
+
+    def _tallies(self, call: Call, standing: _Standing) -> list[tuple[str, str]]:
+        """Each question whose answers can be summed up (a vote), with the summary of what
+        the round's reviewers answered, in the order of the reviews."""
+        if call.rubric_id is None:
+            return []
+        reviews = [standing.reviews[t.id] for t in standing.tasks if t.id in standing.reviews]
+        found: list[tuple[str, str]] = []
+        for c in self._rubrics.criteria_of(call.rubric_id):
+            try:
+                kind = self._criteria.get(c.type_key)
+            except UnknownCriterionType:
+                continue
+            if not isinstance(kind, Tallies):
+                continue
+            values = [r.answers[c.id] for r in reviews if r.answers.get(c.id)]
+            summary = kind.tally(c.config, values)
+            if summary:
+                found.append((c.title, summary))
+        return found
 
     def _answers(self, criteria: list[Criterion], review: Review) -> list[AnswerView]:
         shown: list[AnswerView] = []

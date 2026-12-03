@@ -15,6 +15,7 @@ from peerview.plugins.criteria import (
     LevelsCriterion,
     NumericCriterion,
     TextCriterion,
+    VoteCriterion,
     YesNoCriterion,
 )
 from peerview.plugins.pdf import PdfArtifact
@@ -32,7 +33,13 @@ class ReviewWorld(RoundsWorld):
         super().__init__(*args, **kw)
         ids = count(1)
         criteria = CriterionRegistry(
-            [NumericCriterion(), LevelsCriterion(), YesNoCriterion(), TextCriterion()]
+            [
+                NumericCriterion(),
+                LevelsCriterion(),
+                YesNoCriterion(),
+                TextCriterion(),
+                VoteCriterion(),
+            ]
         )
         rubric_repo = rubrics_repo or InMemoryRubricRepository()
         self.rub = RubricsService(

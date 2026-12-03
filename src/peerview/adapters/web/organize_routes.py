@@ -3,7 +3,7 @@ authors, then shows the link to send them."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
 
 from peerview.adapters.web.calls_routes import parse_access, parse_deadline
-from peerview.adapters.web.kit import WebKit
+from peerview.adapters.web.kit import VoteFields, WebKit
 from peerview.adapters.web.local_time import viewer_zone
 from peerview.adapters.web.tenancy_routes import current_user
 from peerview.application.calls import CallsService
@@ -30,7 +30,7 @@ WORDS = {
 
 
 @dataclass
-class Draft:
+class Draft(VoteFields):
     """What the person has typed so far; shown again when something needs fixing."""
 
     title: str = ""
@@ -84,6 +84,7 @@ def build_organize_router(
             closes_at=kit.text(form, "closes_at"),
             access=kit.text(form, "access") or CallAccess.PROTECTED.value,
             preset=kit.text(form, "preset") or "general",
+            **asdict(kit.vote_fields(form)),
         )
         try:
             plan = ReviewPlan(
@@ -93,6 +94,7 @@ def build_organize_router(
                 access=parse_access(draft.access),
                 closes_at=parse_deadline(draft.closes_at, viewer_zone(request)),
                 preset_key=draft.preset,
+                vote=draft.scale,
             )
             done = await run(organize.organize, user.id, plan)
         except (InvalidPlan, InvalidCall) as problem:

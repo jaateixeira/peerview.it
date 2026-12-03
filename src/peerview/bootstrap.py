@@ -166,6 +166,7 @@ def create_app() -> FastAPI:
         registry,
         users,
         lambda: datetime.now(UTC),
+        rubrics,
     )
     reviews = ReviewsService(
         review_repo,
@@ -272,7 +273,7 @@ def create_app() -> FastAPI:
             lambda: secrets.token_urlsafe(32),
             lambda: datetime.now(UTC),
         ),
-        organize=OrganizeService(tenancy, calls, users, lambda: datetime.now(UTC)),
+        organize=OrganizeService(tenancy, calls, users, lambda: datetime.now(UTC), rubrics),
         version=_version(),
         ai=ai,
         credits=credits,
