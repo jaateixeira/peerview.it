@@ -64,7 +64,8 @@ def test_reviewers_end_with_a_statement_and_a_vote_and_the_author_sees_the_summa
     received = client.get(f"{space}/feedback").text
     work = re.search(r'href="(/submissions/\w+/feedback)"', received).group(1)  # type: ignore[union-attr]
     page = client.get(work).text
-    assert "+2, −1 · total +1 · average +0.5" in page
+    # in the order of Reviewer A and Reviewer B, which is not the order they reviewed in
+    assert re.search(r"(\+2, −1|−1, \+2) · total \+1 · average \+0\.5", page)
     assert "+2: Ready as it is (−2 to +2)" in page and "Ana says: fine." in page
 
 

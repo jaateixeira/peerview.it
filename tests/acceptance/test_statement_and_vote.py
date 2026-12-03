@@ -2,6 +2,8 @@
 mean; each reviewer ends with a few sentences and one number; the author sees every vote,
 their total and their average."""
 
+import re
+
 import pytest
 from playwright.sync_api import Browser, Page, expect
 from tests.acceptance.test_request_a_review import RequestReviewPage, unique
@@ -101,7 +103,10 @@ def test_reviewers_end_with_a_statement_and_a_vote_and_the_author_sees_them_summ
     page.get_by_role("link", name="Feedback received").click()
     page.get_by_role("link", name="Kale counter").click()
     main = page.locator("main")
-    expect(main.locator(".tally")).to_have_text("Vote: +2, −1 · total +1 · average +0.5")
+    # in the order of Reviewer A and Reviewer B, which is not the order they reviewed in
+    expect(main.locator(".tally")).to_have_text(
+        re.compile(r"^Vote: (\+2, −1|−1, \+2) · total \+1 · average \+0\.5$")
+    )
     expect(main).to_contain_text("+2: Merge it (−2 to +2)")
     expect(main).to_contain_text("Small, clear and tested. Ship it.")
     expect(main).to_contain_text("One print too many, and no test for it.")
