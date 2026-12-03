@@ -41,7 +41,7 @@ An auditor, who checks how reviews were done, is planned for later.
 
 The home page offers two ways to start. Under **Get feedback on my work**, press **Request a review**. One page asks for three things. You can fill it in before you have an account: when you press **Send it out**, peerview.it keeps your request and asks you to log in or create an account, then shows it to you again, as you left it, to send. A file you chose is kept for one hour, then deleted. (ADR 0024)
 
-1. **The work.** Choose a PDF or a text file (`.txt`, `.md`), give the address of a web page, or paste the text. The title comes from the file name or the page's title if you leave it empty. Other kinds of file are not reviewed yet: save them as a PDF.
+1. **The work.** Choose a PDF, a text file (`.txt`, `.md`) or code, give the address of a web page, or paste the text. Code is one source file (`.py`, `.js`, `.c` and so on), or a zip or tar archive (`.zip`, `.tar`, `.tgz`) of up to 2,000 files; peerview.it keeps the files only, without a `.git` folder or the archive's dates and names (ADR 0035). The title comes from the file name or the page's title if you leave it empty. Other kinds of file are not reviewed yet: save them as a PDF.
 
    A web page must be one anyone can open. peerview.it checks it can reach it while you type and shows its title; a page behind a login, or on a private network, is refused with the reason. peerview.it does not copy the page: reviewers open it from peerview.it, so they see it as it is when they look. (ADR 0022)
 2. **The reviewers.** Type or paste email addresses, separated by commas, spaces or new lines. peerview.it checks them as you type and points at any that do not look right. Or import a list from a `.txt`, `.csv`, `.json` or `.xml` file: peerview.it picks out the addresses. **See a sample** shows each format and lets you download it.
@@ -58,7 +58,7 @@ Organizing a peer review of work that other people will submit? Follow **Start h
 
 Under **Run a review for a group** on the home page, press **Organize a review** (ADR 0034). You sign up or log in first. One page asks:
 
-1. **What you ask for.** A title the authors will see, instructions if you like, the kind of work (text, PDF or web page) and, if you want one, the time the call closes.
+1. **What you ask for.** A title the authors will see, instructions if you like, the kind of work (text, PDF, web page or code) and, if you want one, the time the call closes.
 2. **Who may submit.** *Only people with my link* gives a link with a token, which you can withdraw and replace. *Anyone who has the address* gives a plain address that is easy to post. Neither is listed anywhere.
 3. **Who it is for,** the first time only: any group, or a class at a school. This sets the words on your pages.
 
@@ -95,7 +95,7 @@ Use the hosted site. Sign-up asks for the minimum. Students and reviewers never 
 ## 5. Organizer
 
 1. **Create a space** and invite members by link. Tick the roles the link gives: organizer, author, reviewer (a participant is usually author and reviewer). Change a member's roles later on the space page. Form groups if groups submit or review. (M1)
-2. **Call for authors:** title, instructions, accepted type (text, PDF or web page), deadline, and who may submit: public or protected. Publish, copy the link and send it. For a protected call, create a link with a token for each group you invite; you can revoke it and send a new one. Anyone who opens the link and verifies their email becomes an author in the space, so give a large public call a space of its own. (M2, MA)
+2. **Call for authors:** title, instructions, accepted type (text, PDF, web page or code), deadline, and who may submit: public or protected. Publish, copy the link and send it. For a protected call, create a link with a token for each group you invite; you can revoke it and send a new one. Anyone who opens the link and verifies their email becomes an author in the space, so give a large public call a space of its own. (M2, MA)
 3. **Build a rubric:** criteria with a scale (numeric, levels with descriptions, yes/no, free text) and optional weights. Rubrics are reusable. (M3)
 4. **Configure the round:** opening and closing time, anonymity, reviews per submission, allocation (random, round-robin or manual), and when authors see the reviews (**Authors see the reviews**). (M4, ADR 0028) If you pay reviewers, give the **Fee per review** in euros and the **Payment terms**; reviewers see them before they start. You pay them yourself: peerview.it does not handle the money. (ADR 0030)
 5. **Allocate.** peerview.it never allocates a party its own work or its own group's work, and balances the load. Adjust by hand if needed. Reviewers you added by hand or invited stay when you allocate, and count toward each work's number of reviews, so you can invite outside reviewers before or after allocating. (M4, ADR 0031)
@@ -109,8 +109,8 @@ In Moodle, paste the space or call link into the course. Launch from Moodle with
 
 ## 6. Author (M2, M6)
 
-1. Open the call link you were sent (public or protected), verify your email, press **Join and submit**, and submit your text, PDF or the address of your web page. In a group, one member submits for all.
-2. When feedback is released, peerview.it emails you. Open **Feedback received** on the space page (or **Reviews received** on your work) to read each review: the answers per criterion and the comments with the passage they are about. For a PDF, each comment says its page; press **Show the comments on the pages** to see them numbered on your PDF. (ADR 0032) Reviewers appear as "Reviewer A", "Reviewer B" unless the round shows their names. Drafts never reach you. (ADR 0028)
+1. Open the call link you were sent (public or protected), verify your email, press **Join and submit**, and submit your text, PDF, code (a source file, or a zip or tar of them) or the address of your web page. In a group, one member submits for all.
+2. When feedback is released, peerview.it emails you. Open **Feedback received** on the space page (or **Reviews received** on your work) to read each review: the answers per criterion and the comments with the passage they are about. For a PDF, each comment says its page; press **Show the comments on the pages** to see them numbered on your PDF (ADR 0032). For code, each comment says its file and lines and quotes them; press **Show the comments in the code** to read them under their lines (ADR 0035). Reviewers appear as "Reviewer A", "Reviewer B" unless the round shows their names. Drafts never reach you. (ADR 0028)
 3. Write a response to each review. If there is another round, submit a revision. (M6 step 2)
 
 ## 7. Reviewer (M5)
@@ -118,6 +118,7 @@ In Moodle, paste the space or call link into the course. Launch from Moodle with
 1. Open your invitation link, type your name if you like and press **Start reviewing**. You need no account. If the address already has a peerview.it account, log in with it instead. Open the same link again to come back to your reviews. (MA, ADR 0020) Each task is a card with its deadline.
 2. The work is on the left, criteria on the right.
 3. Select text to pin a comment to it, or write a comment about the whole work. On a PDF, drag a box over part of a page, or press **Comment on page N** for the whole page; each comment gets a number, shown on the page. **Open the PDF** shows it in your browser's own viewer instead. A web page opens in a new tab; comment on it as a whole. (ADR 0032)
+   - **Code** shows a list of files and one file at a time, coloured by language. Press a line's number to comment on that line; for several lines, press the first number, then the last with Shift held, or set **Through line** in the form. **Comment on this file** is about a whole file. Your comments show under their lines, and the list of files counts them. **Download the code** gives you a zip to run on your own computer. (ADR 0035)
 4. Score each criterion; descriptions of the levels are shown beside it.
 5. Everything saves automatically. Submit when done. If the work has no rubric, your comments are your review: write at least one, then press **Submit review**. (ADR 0031) If you reviewed without an account, peerview.it then offers **Join peerview.it**: choose a password to keep your reviews and to ask for reviews of your own work. It is free for reviewers.
 6. In a reviewing group, all members edit one shared review; each edit is recorded.
@@ -140,7 +141,7 @@ Each round has a policy with independent directions.
 - The organizer always sees everyone.
 - Names can be revealed never, when the round closes, or at a decision.
 - Hidden parties appear under pseudonyms that stay the same within a round: "Anonymous author", "Reviewer A", "Reviewer B". A reviewing group is one reviewer.
-- Reviewers never get the uploaded file name. When authors are hidden, a PDF reaches reviewers without the names in its document properties and comments. Authors must still keep names out of the content itself.
+- Reviewers never get the uploaded file name. When authors are hidden, a PDF reaches reviewers without the names in its document properties and comments. Code reaches reviewers as the files only: no version history, no archive dates or owner names. Authors must still keep names out of the content itself, and out of the names of files.
 - Names show only on pages that the policy allows: the review page, the Reviews received page and the round page (organizers only). The email that feedback is ready never names reviewers.
 - **When you ask for reviews yourself** (Request a review), choose under *Names*: *Reviewers see my name*, or *Hide my name from the reviewers too* (double-anonymous). Either way you will not see which reviewer wrote which review. If you hide your name, the invitation says "An author invited you" and your name and organization appear nowhere a reviewer looks. Keep your name out of the work and the few words to reviewers. (ADR 0029)
 - **Your own work:** an organizer who is also an author of a work sees its reviews as its author does, released and under pseudonyms, never earlier. (ADR 0029)

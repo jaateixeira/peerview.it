@@ -78,6 +78,7 @@ class RoundFeedback:
     reviews: list[ReceivedReview]  # for authors, only once released
     rule_label: str
     work_html: str = ""  # the reviewed work with its numbered pins, when comments have places
+    work_label: str = ""  # what opens it: "Show the comments on the pages"
 
 
 @dataclass(frozen=True)
@@ -162,6 +163,7 @@ class FeedbackService:
             shown = organizer or standing.released
             received = self._received(round_, call, standing, viewer) if shown else []
             received, work_html = self._pins(submission, call, received)
+            places = self._places(call)
             rounds.append(
                 RoundFeedback(
                     round_,
@@ -171,6 +173,7 @@ class FeedbackService:
                     received,
                     RELEASE_OPTIONS[round_.release_key],
                     work_html,
+                    places.pinned_view if places and work_html else "",
                 )
             )
         return FeedbackView(submission, call, self._mask.name(submission.author), organizer, rounds)

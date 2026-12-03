@@ -11,7 +11,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta, tzinfo
 
-from peerview.application.artifacts import ArtifactError, ArtifactRegistry, NamesItself, Upload
+from peerview.application.artifacts import (
+    ArtifactError,
+    ArtifactRegistry,
+    ClaimsFiles,
+    NamesItself,
+    Upload,
+)
 from peerview.application.calls import CallsService, ShareLimitReached
 from peerview.application.invitations import InvitationsService
 from peerview.application.ports import MailError, UserRepository
@@ -185,8 +191,9 @@ class QuickReviewService:
 
 
 def recognise(artifacts: ArtifactRegistry, upload: Upload) -> tuple[Upload, str]:
-    """A PDF file stays a PDF. Any other file must be plain UTF-8 text. Pasted text is text.
-    An address goes to the type that takes addresses (web pages, ADR 0022)."""
+    """A PDF file stays a PDF. A file that a type claims is that type's (code, ADR 0035).
+    Any other file must be plain UTF-8 text. Pasted text is text. An address goes to the type
+    that takes addresses (web pages, ADR 0022)."""
     if upload.url is not None:
         web = artifacts.for_input("url")
         if web is None:
@@ -196,8 +203,12 @@ def recognise(artifacts: ArtifactRegistry, upload: Upload) -> tuple[Upload, str]
         return upload, "text"
     if upload.content.startswith(b"%PDF-"):
         return upload, "pdf"
+    for kind in artifacts.all():
+        if isinstance(kind, ClaimsFiles) and kind.claims(upload):
+            return upload, kind.key
     refusal = ArtifactError(
-        "peerview.it reviews PDF files and plain text. Save your file as a PDF or paste the text."
+        "peerview.it reviews PDF files, code and plain text. Save your file as a PDF, upload "
+        "source files (or a zip or tar of them), or paste the text."
     )
     try:
         text = upload.content.decode("utf-8-sig")

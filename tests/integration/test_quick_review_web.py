@@ -259,8 +259,8 @@ def test_other_kinds_of_file_are_refused_with_advice_and_nothing_is_created():
         {"text": "", "emails": "ana@x.fi"},
         files={"file": ("slides.pptx", b"PK\x03\x04\x00\x00binary", "application/zip")},
     )
-    assert r.status_code == 400 and "PDF files and plain text" in r.text
-    assert r.text.count("PDF files and plain text") == 1  # said once, not repeated in the box
+    assert r.status_code == 400 and "PDF files, code and plain text" in r.text
+    assert r.text.count("PDF files, code and plain text") == 1  # said once, not repeated in the box
     assert "ana@x.fi" in r.text  # what they typed is kept
     assert "My essay" not in client.get("/spaces").text
 

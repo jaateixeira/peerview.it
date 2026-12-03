@@ -78,9 +78,10 @@
         <ul class="list">
           {% for a in ws.annotations %}
           {% set place = a.annotation.selector.quote or a.place or "the whole work" %}
-          <li id="comment-{{ loop.index }}" {% if a.place %}data-pin="{{ a.annotation.selector | tojson | forceescape }}" data-pin-label="{{ loop.index }}"{% endif %}>
-            {% if a.annotation.selector.quote %}<blockquote class="quote">{{ a.annotation.selector.quote }}</blockquote>
-            {% elif a.place %}<p class="quote"><small><span class="pin-number">{{ loop.index }}</span> {{ a.place }}</small></p>
+          <li id="comment-{{ loop.index }}" {% if a.place %}data-pin="{{ a.annotation.selector | tojson | forceescape }}" data-pin-label="{{ loop.index }}" data-pin-text="{{ a.annotation.body }}"{% endif %}>
+            {% if a.place %}<p class="quote"><small><span class="pin-number">{{ loop.index }}</span> {% if a.href %}<a href="{{ a.href }}" hx-boost="false">{{ a.place }}</a>{% else %}{{ a.place }}{% endif %}</small></p>
+            {% if a.annotation.selector.quote %}<pre class="quote quote-code">{{ a.annotation.selector.quote }}</pre>{% endif %}
+            {% elif a.annotation.selector.quote %}<blockquote class="quote">{{ a.annotation.selector.quote }}</blockquote>
             {% else %}<p class="quote"><small>About the whole work</small></p>{% endif %}
             <p>{{ a.annotation.body }} <small>by {{ a.author_label }}</small></p>
             {% if a.can_delete %}

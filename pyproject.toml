@@ -18,6 +18,7 @@ dependencies = [
     "jinja2>=3.1",
     "joserfc>=1.8.0",
     "loguru>=0.8.0",
+    "pygments>=2.19",
     "pypdf>=5",
     "python-multipart>=0.0.33",
     "rich>=15.0.0",
@@ -37,6 +38,7 @@ valkey = [
 ]
 
 [project.entry-points."peerview.plugins"]
+code = "peerview.plugins.code:CodeArtifact"
 text = "peerview.plugins.text:TextArtifact"
 pdf = "peerview.plugins.pdf:PdfArtifact"
 webpage = "peerview.plugins.webpage:WebPageArtifact"

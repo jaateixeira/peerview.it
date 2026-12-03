@@ -7,7 +7,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
-from peerview.application.artifacts import ArtifactRegistry, ArtifactType, Upload
+from peerview.application.artifacts import (
+    ArtifactRegistry,
+    ArtifactType,
+    HasParts,
+    Part,
+    Upload,
+)
 from peerview.application.identity_mask import IdentityMask
 from peerview.application.ports import (
     CallRepository,
@@ -340,6 +346,19 @@ class CallsService:
         if revision is None:
             raise NotFound
         return revision
+
+    def revision_part(
+        self, actor: UserId, submission_id: SubmissionId, number: int, name: str, raw_url: str
+    ) -> Part:
+        """One part of a revision (a file of code, ADR 0035), as a piece of a page."""
+        revision = self.revision(actor, submission_id, number)
+        kind = self._artifacts.get(revision.artifact.type_key)
+        found = None
+        if isinstance(kind, HasParts):
+            found = kind.part(revision.artifact, name, raw_url)
+        if found is None:
+            raise NotFound
+        return found
 
     # -- review by link ------------------------------------------------------------------------
 

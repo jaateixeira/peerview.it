@@ -53,6 +53,7 @@ from peerview.domain.credits import CreditPack
 from peerview.domain.identity import Email, ExternalClaims, Provider
 from peerview.domain.policy import DEFAULT_POLICY, VerificationPolicy
 from peerview.plugins.allocation import ManualStrategy, RandomStrategy, RoundRobinStrategy
+from peerview.plugins.code import CodeArtifact
 from peerview.plugins.criteria import (
     LevelsCriterion,
     NumericCriterion,
@@ -179,7 +180,7 @@ def make_harness(
         tenancy,
         tenancy_repo,
         users,
-        ArtifactRegistry([TextArtifact(), PdfArtifact(), web]),
+        ArtifactRegistry([TextArtifact(), PdfArtifact(), web, CodeArtifact()]),
         UnlimitedEntitlements(),
         lambda: f"c{next(ids)}",
         clock,
@@ -189,7 +190,7 @@ def make_harness(
     criteria = CriterionRegistry(
         [NumericCriterion(), LevelsCriterion(), YesNoCriterion(), TextCriterion()]
     )
-    artifacts = ArtifactRegistry([TextArtifact(), PdfArtifact(), web])
+    artifacts = ArtifactRegistry([TextArtifact(), PdfArtifact(), web, CodeArtifact()])
     rubrics = RubricsService(
         rubric_repo,
         call_repo,

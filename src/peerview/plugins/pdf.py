@@ -29,6 +29,7 @@ class PdfArtifact:
     accept = ".pdf,application/pdf"
     max_bytes = 10_000_000
     annotation_kind = "pdf_area"  # comments are pinned to areas of pages (ADR 0032)
+    pinned_view = "Show the comments on the pages"
 
     def ingest(self, upload: Upload) -> Artifact:
         data = upload.content or b""

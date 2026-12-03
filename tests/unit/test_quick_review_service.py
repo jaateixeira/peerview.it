@@ -15,7 +15,9 @@ from peerview.application.quick_review import (
 from peerview.application.tenancy import VerificationRequired
 from peerview.domain.identity import Email, User, UserId
 from peerview.domain.tenancy import OrgRole, Role
+from peerview.plugins.code import CodeArtifact
 from peerview.plugins.webpage import WebPageArtifact
+from tests.unit.test_code_artifact import zip_of
 from tests.unit.test_invitations_service import InviteWorld, Outbox
 from tests.unit.test_tenancy_service import ALICE
 from tests.unit.test_webpage_plugin import ESSAY, FakePageChecker
@@ -74,6 +76,22 @@ def test_pasted_text_becomes_a_text_review_and_a_text_file_does_too(w: QuickWorl
     file = Upload(content="Tervetuloa äiti".encode(), filename="note.txt")
     done = w.q.request_review(QUINN, w.request(upload=file, send_emails=False))
     assert w.c.call_view(QUINN, done.call_id).call.artifact_type == "text"
+
+
+def test_an_archive_or_a_source_file_becomes_a_code_review(w: QuickWorld):
+    w.c._artifacts.register(CodeArtifact())
+    for upload in (
+        Upload(content=zip_of({"app.py": "x = 1\n", "README.md": "# Kale\n"}), filename="kale.zip"),
+        Upload(content=b"int main(void) { return 0; }\n", filename="main.c"),
+    ):
+        done = w.q.request_review(QUINN, w.request(upload=upload, send_emails=False))
+        assert w.c.call_view(QUINN, done.call_id).call.artifact_type == "code"
+    prose = Upload(content=b"# Notes\nHello", filename="notes.md")
+    done = w.q.request_review(QUINN, w.request(upload=prose, send_emails=False))
+    assert w.c.call_view(QUINN, done.call_id).call.artifact_type == "text"
+    with pytest.raises(ArtifactError, match="document"):
+        docx = zip_of({"[Content_Types].xml": "<x/>"})
+        w.q.request_review(QUINN, w.request(upload=Upload(content=docx, filename="essay.zip")))
 
 
 def test_files_that_are_neither_pdf_nor_text_are_refused_before_anything_is_made(w: QuickWorld):

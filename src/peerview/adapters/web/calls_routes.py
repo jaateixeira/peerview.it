@@ -15,7 +15,13 @@ from starlette.responses import Response
 from peerview.adapters.web.kit import WebKit
 from peerview.adapters.web.local_time import BadTime, parse_local, viewer_zone
 from peerview.adapters.web.tenancy_routes import current_user
-from peerview.application.artifacts import ArtifactError, ArtifactType, UnknownArtifactType, Upload
+from peerview.application.artifacts import (
+    ArtifactError,
+    ArtifactType,
+    UnknownArtifactType,
+    Upload,
+    render_work,
+)
 from peerview.application.calls import (
     AlreadySubmitted,
     CallClosed,
@@ -136,7 +142,12 @@ def build_calls_router(*, calls: CallsService, rubrics: RubricsService, kit: Web
                 "page_title": view.submission.title,
                 "view": view,
                 "shown": shown,
-                "body": view.artifact_type.render_html(shown.artifact, raw),
+                "body": render_work(
+                    view.artifact_type,
+                    shown.artifact,
+                    raw,
+                    request.query_params.get("part", "")[:1000],
+                ),
                 "raw_url": raw,
                 "shares": shares,
                 "error": error,
@@ -334,6 +345,12 @@ def build_calls_router(*, calls: CallsService, rubrics: RubricsService, kit: Web
     @router.get("/submissions/{submission_id}/revisions/{number}/raw")
     async def raw_revision(request: Request, submission_id: str, number: int) -> Response:
         user = current_user(request)
+        part = request.query_params.get("part")
+        if part is not None:  # one part of the work (a file of code), as a piece of the page
+            raw = f"/submissions/{submission_id}/revisions/{number}/raw"
+            sid = SubmissionId(submission_id)
+            piece = await run(calls.revision_part, user.id, sid, number, part[:1000], raw)
+            return kit.part_response(piece)
         revision = await run(calls.revision, user.id, SubmissionId(submission_id), number)
         artifact = revision.artifact
         name = _safe_filename(artifact.filename or f"{artifact.type_key}-{number}")

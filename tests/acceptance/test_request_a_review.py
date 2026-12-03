@@ -53,7 +53,7 @@ class RequestReviewPage:
         self.page.get_by_label("Title").fill(text)
 
     def attach(self, name: str, content: bytes, mime: str) -> None:
-        self.page.get_by_label("A PDF or text file").set_input_files(
+        self.page.get_by_label("Your file").set_input_files(
             files=[{"name": name, "mimeType": mime, "buffer": content}]
         )
 
@@ -149,7 +149,9 @@ def test_a_file_that_cannot_be_reviewed_is_explained_and_nothing_is_lost(page: P
     request.attach("slides.pptx", b"PK\x03\x04\x00\x00binary", "application/vnd.ms-powerpoint")
     request.type_reviewers(friend)
     request.send()
-    expect(page.get_by_role("alert").filter(has_text="PDF files and plain text")).to_be_visible()
+    expect(
+        page.get_by_role("alert").filter(has_text="PDF files, code and plain text")
+    ).to_be_visible()
     expect(page.get_by_label("Email addresses")).to_have_value(friend)
 
 

@@ -58,7 +58,8 @@ def build_reviews_router(*, reviews: ReviewsService, kit: WebKit) -> APIRouter:
         notice: str | None = None,
         status: int = 200,
     ) -> Response:
-        ws = reviews.workspace(user.id, TaskId(task_id), draft=draft, errors=errors)
+        part = request.query_params.get("part", "")[:1000]
+        ws = reviews.workspace(user.id, TaskId(task_id), draft=draft, errors=errors, part=part)
         return kit.render(
             request,
             "workspace.html",
@@ -82,6 +83,10 @@ def build_reviews_router(*, reviews: ReviewsService, kit: WebKit) -> APIRouter:
     @router.get("/tasks/{task_id}/raw")
     async def raw(request: Request, task_id: str) -> Response:
         user = current_user(request)
+        part = request.query_params.get("part")
+        if part is not None:  # one part of the work (a file of code), as a piece of the page
+            piece = await run(reviews.raw_part, user.id, TaskId(task_id), part[:1000])
+            return kit.part_response(piece)
         revision = await run(reviews.raw, user.id, TaskId(task_id))
         artifact = revision.artifact
         return Response(
@@ -89,7 +94,8 @@ def build_reviews_router(*, reviews: ReviewsService, kit: WebKit) -> APIRouter:
             media_type=artifact.media_type,
             headers={
                 "X-Content-Type-Options": "nosniff",
-                "Content-Disposition": 'inline; filename="work"',
+                # never the author's file name: the reviewer may not know who wrote the work
+                "Content-Disposition": f'inline; filename="{kit.work_name(artifact.media_type)}"',
                 "Cache-Control": "private, no-store",
             },
         )
@@ -168,12 +174,14 @@ def build_reviews_router(*, reviews: ReviewsService, kit: WebKit) -> APIRouter:
             if k not in ("csrf", "body") and isinstance(v, str)
         }
         try:
-            await run(
+            made = await run(
                 reviews.add_annotation, user.id, TaskId(task_id), selector, kit.text(form, "body")
             )
         except InvalidReview as e:
             return await run(page, request, user, task_id, error=str(e), status=400)
-        return RedirectResponse(f"/tasks/{task_id}#comments", status_code=303)
+        # Back to where the comment is, when the work has parts (a line of a file of code)
+        back = await run(reviews.place_href, user.id, TaskId(task_id), made.selector)
+        return RedirectResponse(f"/tasks/{task_id}{back or '#comments'}", status_code=303)
 
     @router.post("/tasks/{task_id}/annotations/{annotation_id}/delete")
     async def delete_annotation(request: Request, task_id: str, annotation_id: str) -> Response:

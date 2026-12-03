@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import mimetypes
 from contextvars import ContextVar
 from html import escape
 
@@ -19,6 +20,7 @@ from peerview.adapters.web.session import (
     csrf_token_for,
     set_csrf_cookie,
 )
+from peerview.application.artifacts import Part
 
 # Why this request's form was refused, so forbidden() can say it (one value per request task).
 _refusal: ContextVar[FormRefusal | None] = ContextVar("form_refusal", default=None)
@@ -80,6 +82,22 @@ class WebKit:
             f'<p><a href="{origin}/">Open peerview.it at {origin}</a></p>',
             403,
         )
+
+    @staticmethod
+    def part_response(piece: Part) -> Response:
+        """One part of a work (a file of code, ADR 0035), made by its plugin as a piece of a
+        page for the browser to put into the page that asked."""
+        return Response(
+            piece.content,
+            media_type=piece.media_type,
+            headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
+        )
+
+    @staticmethod
+    def work_name(media_type: str) -> str:
+        """The name a reviewer's download gets: `work`, with the ending of its kind of file."""
+        ending = mimetypes.guess_extension(media_type.split(";")[0].strip()) or ""
+        return f"work{ending}"
 
     @staticmethod
     def text(form: FormData, key: str) -> str:
