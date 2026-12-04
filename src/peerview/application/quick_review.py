@@ -15,6 +15,7 @@ from peerview.application.artifacts import (
     ArtifactError,
     ArtifactRegistry,
     ClaimsFiles,
+    HasUploadOptions,
     NamesItself,
     Upload,
 )
@@ -25,6 +26,7 @@ from peerview.application.ports import MailError, UserRepository
 from peerview.application.rounds import RoundsService
 from peerview.application.rubrics import RubricsService
 from peerview.application.tenancy import TenancyService, VerificationRequired
+from peerview.application.work_files import megabytes
 from peerview.domain.calls import CallAccess, CallId, InvalidCall, SubmissionId, clean_title
 from peerview.domain.identity import Email, UserId
 from peerview.domain.invitations import InvalidInvitation
@@ -125,7 +127,9 @@ class QuickReviewService:
             raise InvalidReviewRequest("Choose a due date within the next year.")
         upload, kind = self._recognise(request.upload)
         plugin = self._artifacts.get(kind)
-        artifact = plugin.ingest(upload)  # ArtifactError now, not after the space exists
+        # ArtifactError now, not after the space exists: the kind's own checks and, for a
+        # video, the room this person has left (ADR 0037)
+        artifact = self._calls.checked(actor, kind, upload)
         named = plugin.title_of(artifact) if isinstance(plugin, NamesItself) else ""
         try:
             title = clean_title(request.title.strip() or named[:200])
@@ -172,10 +176,20 @@ class QuickReviewService:
             space.id, call.id, submission.id, round_.id, tuple(invites), tuple(left_out), title
         )
 
+    def file_choices(self) -> list[FileChoice]:
+        """The choices kinds of work offer for a file ("Reviewers may download the video"),
+        each with the endings of the files it is about."""
+        return [
+            FileChoice(option.name, option.label, kind.accept)
+            for kind in self._artifacts.all()
+            if isinstance(kind, HasUploadOptions)
+            for option in kind.upload_options
+        ]
+
     def check_upload(self, upload: Upload) -> None:
         """What can be checked before signing in (ADR 0024): the kind and size of a file.
         Raises ArtifactError. A web page waits: only accounts make peerview.it fetch."""
-        if upload.content is None:
+        if upload.content is None and upload.file is None:
             return
         upload, kind = self._recognise(upload)
         self._artifacts.get(kind).ingest(upload)
@@ -205,6 +219,13 @@ class QuickReviewService:
         return recognise(self._artifacts, upload)
 
 
+@dataclass(frozen=True)
+class FileChoice:
+    name: str
+    label: str
+    endings: str  # what the kind accepts, as a file picker names it: ".mp4,.webm,video/mp4"
+
+
 def recognise(artifacts: ArtifactRegistry, upload: Upload) -> tuple[Upload, str]:
     """A PDF file stays a PDF. A file that a type claims is that type's (code, ADR 0035).
     Any other file must be plain UTF-8 text. Pasted text is text. An address goes to the type
@@ -214,17 +235,19 @@ def recognise(artifacts: ArtifactRegistry, upload: Upload) -> tuple[Upload, str]
         if web is None:
             raise ArtifactError("This peerview.it does not review web pages.")
         return upload, web.key
-    if upload.content is None:
+    if upload.content is None and upload.file is None:
         return upload, "text"
-    if upload.content.startswith(b"%PDF-"):
+    if upload.head(5) == b"%PDF-":
         return upload, "pdf"
     for kind in artifacts.all():
         if isinstance(kind, ClaimsFiles) and kind.claims(upload):
             return upload, kind.key
     refusal = ArtifactError(
-        "peerview.it reviews PDF files, code and plain text. Save your file as a PDF, upload "
-        "source files (or a zip or tar of them), or paste the text."
+        "peerview.it reviews PDF files, code, videos and plain text. Save your file as a PDF, "
+        "upload source files (or a zip or tar of them), or paste the text."
     )
+    if upload.content is None:  # too large to be read as text
+        raise ArtifactError(f"That file is too large ({megabytes(upload.size)}; limit: 10 MB).")
     try:
         text = upload.content.decode("utf-8-sig")
     except UnicodeDecodeError:

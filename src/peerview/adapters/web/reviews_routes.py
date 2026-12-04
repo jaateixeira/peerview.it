@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -13,6 +13,8 @@ from starlette.responses import Response
 from peerview.adapters.web.kit import WebKit
 from peerview.adapters.web.tenancy_routes import current_user
 from peerview.application.reviews import AnswerErrors, ReviewsService, Workspace
+from peerview.application.work_files import ServedFile
+from peerview.domain.calls import Artifact
 from peerview.domain.identity import User
 from peerview.domain.reviews import AnnotationId, EditConflict, InvalidReview
 from peerview.domain.rounds import TaskId
@@ -36,7 +38,12 @@ def version_of(form: FormData) -> int:
         return -1  # never matches a stored version, so it is reported as a conflict
 
 
-def build_reviews_router(*, reviews: ReviewsService, kit: WebKit) -> APIRouter:
+def build_reviews_router(
+    *,
+    reviews: ReviewsService,
+    kit: WebKit,
+    kept_file: Callable[[Artifact], ServedFile | None] = lambda artifact: None,
+) -> APIRouter:
     router = APIRouter()
     run = run_in_threadpool
 
@@ -89,6 +96,13 @@ def build_reviews_router(*, reviews: ReviewsService, kit: WebKit) -> APIRouter:
             return kit.part_response(piece)
         revision = await run(reviews.raw, user.id, TaskId(task_id))
         artifact = revision.artifact
+        kept = kept_file(artifact)
+        if kept is not None:  # a video: sent in the byte ranges the player asks for
+            download = "download" in request.query_params
+            if download and not kept.download:
+                return HTMLResponse("The author keeps this file for watching here.", 403)
+            # never the author's file name: the reviewer may not know who wrote the work
+            return kit.file_response(kept, kit.work_name(artifact.media_type), attachment=download)
         return Response(
             artifact.content,
             media_type=artifact.media_type,

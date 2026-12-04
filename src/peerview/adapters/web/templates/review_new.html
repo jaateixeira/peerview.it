@@ -29,10 +29,16 @@
       <label class="field">Title <small>(we use the file name or the page's title if you leave it empty)</small>
         <input type="text" name="title" value="{{ draft.title }}" maxlength="200" autocomplete="off">
       </label>
-      <label class="field">Your file <small>(a PDF, text or source code; a zip or tar for several
-          files of code; up to 10 MB)</small>
+      <label class="field">Your file <small>(a PDF, text, source code or a video; a zip or tar for
+          several files of code; up to 10 MB, a video up to 95 MB)</small>
         <input type="file" name="file">
       </label>
+      {% for c in file_choices %}
+      <label class="check" data-for-files="{{ c.endings }}"{% if draft.kept_file %} data-kept-name="{{ draft.kept_file }}"{% endif %}>
+        <input type="checkbox" name="opt_{{ c.name }}" {% if c.name in draft.options %}checked{% endif %}>
+        {{ c.label }}
+      </label>
+      {% endfor %}
       {% if draft.kept_file %}
       <p class="hint">Your file <strong>{{ draft.kept_file }}</strong> is kept for you. Choose
         another file to replace it.</p>
@@ -83,7 +89,8 @@
       <p class="hint">If you hide your name, keep it out of the work and the few words for the
         reviewers. peerview.it leaves it out of the invitation, removes it from a PDF's
         properties, and keeps only the files of code, without their history. A name inside
-        a file or in a file's name stays.</p>
+        a file or in a file's name stays. A video is shown as it is: the people and voices in
+        it stay, and so does what the file says about the device that made it.</p>
     </fieldset>
 
     {% include "_vote_fields.html" %}

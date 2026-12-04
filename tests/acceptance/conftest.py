@@ -122,6 +122,8 @@ def base_url():
     os.environ.update({
         "PEERVIEW_AI_KEYS_FILE": keys.name,
         "PEERVIEW_PADDLE_CLIENT_TOKEN": "test_acceptance",
+        # Videos are kept as files (ADR 0037): in a folder of this run alone
+        "PEERVIEW_FILES_DIR": tempfile.mkdtemp(prefix="peerview-acceptance-files-"),
         "PEERVIEW_PADDLE_WEBHOOK_SECRET": PADDLE_SECRET,
         "PEERVIEW_PADDLE_PACKS": "pri_5:5,pri_10:10,pri_25:25",
         "PEERVIEW_SELLER_LEGAL_NAME": "Sam Seller",

@@ -40,6 +40,7 @@ valkey = [
 [project.entry-points."peerview.plugins"]
 code = "peerview.plugins.code:CodeArtifact"
 text = "peerview.plugins.text:TextArtifact"
+video = "peerview.plugins.video:VideoArtifact"
 pdf = "peerview.plugins.pdf:PdfArtifact"
 webpage = "peerview.plugins.webpage:WebPageArtifact"
 numeric = "peerview.plugins.criteria:NumericCriterion"

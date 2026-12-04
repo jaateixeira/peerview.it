@@ -19,6 +19,8 @@ def test_no_file_means_environment_only_with_safe_defaults():
     s = load_settings({}, search=[])
     assert s.base_url == "http://localhost:8000" and s.secret_key
     assert s.verification_policy == DEFAULT_POLICY
+    assert s.files_dir == "peerview-files"  # beside the development database
+    assert load_settings({"PEERVIEW_FILES_DIR": "/srv/films"}, search=[]).files_dir == "/srv/films"
 
 
 def test_the_file_sets_everything(tmp_path: Path):
@@ -28,6 +30,9 @@ def test_the_file_sets_everything(tmp_path: Path):
         [server]
         base_url = "https://peereview.example"
         secret_key = "s3cret"
+
+        [storage]
+        files_dir = "/var/lib/peerview/files"
 
         [database]
         url = "postgresql+psycopg://u:p@db/peerview"
@@ -53,6 +58,7 @@ def test_the_file_sets_everything(tmp_path: Path):
     s = load_settings({"PEERVIEW_CONFIG": str(path)})
     assert s.base_url == "https://peereview.example" and s.secret_key == "s3cret"
     assert s.database_url.startswith("postgresql+psycopg://")
+    assert s.files_dir == "/var/lib/peerview/files"
     assert (s.smtp_host, s.smtp_port, s.smtp_security) == ("smtp.example", 465, "ssl")
     assert s.mail_from == "peerview.it <no-reply@peereview.example>"
     assert (s.google_client_id, s.google_client_secret) == ("gid", "gsecret")

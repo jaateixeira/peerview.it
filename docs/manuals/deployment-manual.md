@@ -90,6 +90,9 @@ secret_key_file = "secret.key"
 [database]
 url = "postgresql+psycopg://peerview:PASSWORD@localhost/peerview"
 
+[storage]
+files_dir = "/var/lib/peerview/files"   # videos are kept here, not in the database (ADR 0037)
+
 [mail]
 smtp_host = "smtp.example.org"
 smtp_port = 587
@@ -166,7 +169,7 @@ A development copy started with a production `base_url` (say, `make run` with `p
 server {
     listen 80;
     server_name review.example.org;
-    client_max_body_size 12m;     # PDF submissions: 10 MB file plus form fields
+    client_max_body_size 100m;    # a video of up to 95 MB plus form fields (ADR 0037)
 
     location / {
         proxy_pass http://127.0.0.1:8000;
@@ -182,7 +185,15 @@ sudo apt-get install -y nginx certbot python3-certbot-nginx
 sudo certbot --nginx -d review.example.org
 ```
 
-The application also refuses bodies announcing more than 12 MB, but only the proxy can stop a request that does not announce its size, so keep `client_max_body_size`.
+The application also refuses bodies announcing more than 100 MB from someone signed in and more than 12 MB from a visitor, but only the proxy can stop a request that does not announce its size, so keep `client_max_body_size`. Behind Cloudflare, the free and Pro plans refuse a request over 100 MB themselves, which is why one video is at most 95 MB.
+
+**Videos (ADR 0037).** Videos are kept as files in `[storage] files_dir`, never in the database. Without the setting the folder is `peerview-files` in the service's working directory, which suits development only: name a folder outside the application's code.
+
+```bash
+sudo install -d -o peerview -g peerview -m 750 /var/lib/peerview/files
+```
+
+The service must be able to write there: with `ProtectSystem=full` in the unit, `/var/lib` stays writable. On start the summary shows a line `Files` with the folder; if it says `none: videos are refused`, the log says why, the site runs, and anyone handing in a video is told the site cannot keep it. Each person may keep 500 MB of video, so plan the disk for that. A video being uploaded waits in the service's temporary folder (`/tmp`, private to the unit) until it is checked: keep 100 MB free there for each upload at the same time. Nothing is converted and `ffmpeg` is not needed.
 
 **The MCP service** (`/mcp`, ADR 0023) needs no account, so strangers can call it. The application allows 20 prepared requests per client address every 10 minutes in each worker; for a limit across workers, add one in nginx:
 
@@ -248,7 +259,7 @@ A server set up under the product's old name keeps working, but the systemd unit
 
 ## 9. Backup
 
-Submitted text and PDFs are stored **in PostgreSQL** (table `revisions`), so a database backup is the whole backup. AI reviews are in `ai_reviews`; no key is stored anywhere. Credit is in `credit_entries`; Paddle keeps the payments themselves. The table `prepared_requests` also holds files that visitors chose before signing in, for one hour (at most 200 at a time, 2 GB at the very most); the running site deletes them when they expire (ADR 0024). Dump regularly and test a restore. Valkey needs no backup; it only holds copies. Keep the configuration and the secret key with the dumps: with a new key, everyone is signed out.
+Submitted text, PDFs and code are stored **in PostgreSQL** (table `revisions`). Videos are files in `[storage] files_dir`, each named by the SHA-256 of its bytes, and the database only names them (tables `revisions` and `kept_files`): back the folder up together with the database, for example with `rsync -a /var/lib/peerview/files/ BACKUP/files/` after the dump. A file is never changed once written, so copying while the site runs is safe; a dump without the folder restores every review and comment but no video (ADR 0037). AI reviews are in `ai_reviews`; no key is stored anywhere. Credit is in `credit_entries`; Paddle keeps the payments themselves. The table `prepared_requests` also holds files that visitors chose before signing in, for one hour (at most 200 at a time, 2 GB at the very most); the running site deletes them when they expire (ADR 0024). Dump regularly and test a restore. Valkey needs no backup; it only holds copies. Keep the configuration and the secret key with the dumps: with a new key, everyone is signed out.
 
 ```bash
 sudo -u postgres pg_dump --format=custom peerview > peerview-$(date +%F).dump

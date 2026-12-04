@@ -292,7 +292,11 @@ class SqlCallRepository:
             ).first()
         if row is None:
             return None
-        artifact = Artifact(row.type_key, row.media_type, bytes(row.content), row.filename)
+        content = bytes(row.content)
+        # A work whose file is kept outside the database (a video, ADR 0037) weighs what
+        # its file weighs; its content here is only a note about it.
+        weight = row.size if row.size != len(content) else None
+        artifact = Artifact(row.type_key, row.media_type, content, row.filename, weight)
         return Revision(
             SubmissionId(row.submission_id),
             OrgId(row.org_id),

@@ -20,6 +20,7 @@ test-results/
 # Local data and secrets
 *.sqlite3
 *.db
+peerview-files/
 .env
 .env.*
 

@@ -40,6 +40,8 @@ class Settings:
     base_url: str = "http://localhost:8000"
     aliases: tuple[str, ...] = ()  # other addresses of this site; they redirect to base_url
     database_url: str = "sqlite:///peerview.db"
+    # The folder for large files kept outside the database (videos, ADR 0037)
+    files_dir: str = "peerview-files"
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_user: str | None = None
@@ -120,6 +122,7 @@ class Settings:
             base_url=base_url,
             aliases=_aliases(env, base_url),
             database_url=env.get("PEERVIEW_DATABASE_URL", cls.database_url),
+            files_dir=_get(env, "FILES_DIR") or cls.files_dir,
             smtp_host=_get(env, "SMTP_HOST"),
             smtp_port=int(_get(env, "SMTP_PORT") or cls.smtp_port),
             smtp_user=_get(env, "SMTP_USER"),
@@ -295,6 +298,7 @@ _KEYS: dict[tuple[str, str], str] = {
     ("server", "base_url"): "BASE_URL",
     ("server", "secret_key"): "SECRET_KEY",
     ("database", "url"): "DATABASE_URL",
+    ("storage", "files_dir"): "FILES_DIR",
     ("mail", "smtp_host"): "SMTP_HOST",
     ("mail", "smtp_port"): "SMTP_PORT",
     ("mail", "smtp_user"): "SMTP_USER",

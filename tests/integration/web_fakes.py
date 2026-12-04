@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import re
 import secrets
+import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import count
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse, Response
@@ -16,7 +18,8 @@ from starlette.requests import Request
 
 from peerview.adapters.auth.base import AuthFailed, ExternalProvider
 from peerview.adapters.auth.passwords import Argon2Hasher
-from peerview.adapters.entitlements import UnlimitedEntitlements
+from peerview.adapters.entitlements import KEPT_FILES_PER_PERSON, UnlimitedEntitlements
+from peerview.adapters.files import DiskFileStore
 from peerview.adapters.persistence.memory import (
     InMemoryEmailTokenRepository,
     InMemoryTenancyRepository,
@@ -25,6 +28,7 @@ from peerview.adapters.persistence.memory import (
 from peerview.adapters.persistence.memory_ai_reviews import InMemoryAiReviewRepository
 from peerview.adapters.persistence.memory_calls import InMemoryCallRepository
 from peerview.adapters.persistence.memory_credits import InMemoryCreditRepository
+from peerview.adapters.persistence.memory_files import InMemoryFileLedger
 from peerview.adapters.persistence.memory_prepared import InMemoryPreparedRequestRepository
 from peerview.adapters.persistence.memory_reviews import InMemoryReviewRepository
 from peerview.adapters.persistence.memory_rounds import InMemoryRoundRepository
@@ -49,8 +53,9 @@ from peerview.application.rounds import RoundsService
 from peerview.application.rubrics import RubricsService
 from peerview.application.tenancy import TenancyService
 from peerview.application.verification import VerificationService
+from peerview.application.work_files import WorkFiles
 from peerview.domain.credits import CreditPack
-from peerview.domain.identity import Email, ExternalClaims, Provider
+from peerview.domain.identity import Email, ExternalClaims, Provider, UserId
 from peerview.domain.policy import DEFAULT_POLICY, VerificationPolicy
 from peerview.plugins.allocation import ManualStrategy, RandomStrategy, RoundRobinStrategy
 from peerview.plugins.code import CodeArtifact
@@ -63,6 +68,7 @@ from peerview.plugins.criteria import (
 )
 from peerview.plugins.pdf import PdfArtifact
 from peerview.plugins.text import TextArtifact
+from peerview.plugins.video import VideoArtifact
 from peerview.plugins.webpage import WebPageArtifact
 from tests.unit.test_ai_models import CHEAP, LOCAL
 from tests.unit.test_ai_reviews_service import (
@@ -129,6 +135,16 @@ class Clock:
         return self.now
 
 
+class Allowance(UnlimitedEntitlements):
+    """Entitlements whose room for kept files (videos, ADR 0037) a test can make smaller."""
+
+    def __init__(self) -> None:
+        self.files = KEPT_FILES_PER_PERSON
+
+    def file_allowance(self, user_id: UserId) -> int:
+        return self.files
+
+
 @dataclass
 class Harness:
     client: TestClient
@@ -144,6 +160,8 @@ class Harness:
     ai_repo: InMemoryAiReviewRepository
     credits: CreditsService
     feedback: FeedbackService
+    entitlements: Allowance
+    files_dir: Path  # where videos are kept: a folder of this harness alone
 
     def new_client(self) -> TestClient:
         """Another browser: same app, its own cookies."""
@@ -176,22 +194,27 @@ def make_harness(
     tenancy_repo = InMemoryTenancyRepository()
     tenancy = TenancyService(tenancy_repo, users, lambda: f"t{next(ids)}", clock, policy=policy)
     call_repo = InMemoryCallRepository()
+    kinds = ArtifactRegistry([TextArtifact(), PdfArtifact(), web, CodeArtifact(), VideoArtifact()])
+    entitlements = Allowance()
+    files_dir = Path(tempfile.mkdtemp(prefix="peerview-test-files-"))
+    file_store = DiskFileStore(files_dir, InMemoryFileLedger(), lambda: f"k{next(ids)}", clock)
     calls = CallsService(
         call_repo,
         tenancy,
         tenancy_repo,
         users,
-        ArtifactRegistry([TextArtifact(), PdfArtifact(), web, CodeArtifact()]),
-        UnlimitedEntitlements(),
+        kinds,
+        entitlements,
         lambda: f"c{next(ids)}",
         clock,
         policy=policy,
+        files=WorkFiles(kinds, entitlements, file_store),
     )
     rubric_repo = InMemoryRubricRepository()
     criteria = CriterionRegistry(
         [NumericCriterion(), LevelsCriterion(), YesNoCriterion(), TextCriterion(), VoteCriterion()]
     )
-    artifacts = ArtifactRegistry([TextArtifact(), PdfArtifact(), web, CodeArtifact()])
+    artifacts = kinds
     rubrics = RubricsService(
         rubric_repo,
         call_repo,
@@ -275,7 +298,7 @@ def make_harness(
     client = TestClient(app, base_url=base_url, follow_redirects=False)
     return Harness(
         client, auth, outbox, clock, app, base_url, pages, prepared_repo, ai_writer, ai_jobs,
-        ai_repo, credits, feedback,
+        ai_repo, credits, feedback, entitlements, files_dir,
     )  # fmt: skip
 
 

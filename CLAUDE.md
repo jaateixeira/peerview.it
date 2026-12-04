@@ -20,7 +20,7 @@ Open-source peer-review platform for ANY organization (education is one preset).
 - Free tier: 50 MB of storage and 100 shares per user. The organizer pays above that; students and reviewers never pay. Limits go through the `Entitlements` port, never `if plan == ...`.
 - AI reviews (ADR 0025): peerview.it pays only for the small models on its own Ollama server. A person's key for any other model is used for one request and never stored, logged or shown. Only the author and the organizers see AI reviews; reviewers never do.
 - Credit (ADR 0026): euro packs sold through Paddle, the merchant of record; 30-day refunds for any reason. Never handle card data. Money is integer euro cents in entries, never a stored balance. The legal pages (/pricing, /terms, /refunds, /privacy, /contact) stay true and linked from every page: Paddle's review depends on them.
-- Year-1 scope: Education preset; text, PDF and web pages (ADR 0022); AI reviews of them (ADR 0025); code review by people (ADR 0035): code as a kind of work, browsed file by file. No academic-venue features or extra plugins.
+- Year-1 scope: Education preset; text, PDF and web pages (ADR 0022); AI reviews of them (ADR 0025); code review by people (ADR 0035): code as a kind of work, browsed file by file; video review (ADR 0037): MP4 and WebM, kept as files, with comments at moments. No academic-venue features or other plugins.
 - Self-hosting is expert-only and unsupported: Debian Linux (stable) and PostgreSQL. Do not add Docker, installers, other OS support or a small-server mode. Never make the code slower or heavier on purpose.
 - Keep the developer setup easy (`make install`; SQLite for dev and tests).
 

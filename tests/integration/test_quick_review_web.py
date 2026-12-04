@@ -259,8 +259,9 @@ def test_other_kinds_of_file_are_refused_with_advice_and_nothing_is_created():
         {"text": "", "emails": "ana@x.fi"},
         files={"file": ("slides.pptx", b"PK\x03\x04\x00\x00binary", "application/zip")},
     )
-    assert r.status_code == 400 and "PDF files, code and plain text" in r.text
-    assert r.text.count("PDF files, code and plain text") == 1  # said once, not repeated in the box
+    assert r.status_code == 400 and "PDF files, code, videos and plain text" in r.text
+    # said once, not repeated in the box
+    assert r.text.count("PDF files, code, videos and plain text") == 1
     assert "ana@x.fi" in r.text  # what they typed is kept
     assert "My essay" not in client.get("/spaces").text
 
@@ -360,13 +361,16 @@ def test_the_form_needs_a_token_and_a_login():
 
 
 def test_huge_uploads_are_refused_before_reading():
-    _, client = organizer()
-    r = client.post(
-        "/review",
-        content=b"x",
-        headers={"content-length": "50000000", "content-type": "multipart/form-data; boundary=x"},
-    )
-    assert r.status_code == 413
+    h, client = organizer()
+
+    def announce(who: TestClient, size: int) -> int:
+        headers = {"content-length": str(size), "content-type": "multipart/form-data; boundary=x"}
+        return who.post("/review", content=b"x", headers=headers).status_code
+
+    # someone signed in may send a video (ADR 0037); a visitor's file stays small
+    assert announce(client, 100_000_001) == 413
+    assert announce(client, 50_000_000) != 413
+    assert announce(h.new_client(), 12_000_001) == 413
 
 
 def test_the_reviewer_can_follow_the_emailed_link_to_the_work():
