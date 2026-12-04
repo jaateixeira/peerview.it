@@ -2,7 +2,7 @@
 
 **Read first.** Self-hosting is for experts and is unsupported ([ADR 0005](../adr/0005-hosted-first-debian-only.md)). The easy path is the hosted site. There is no installer, no container image and no support for other systems.
 
-**Status.** The application has sign-in (email and password, Google, Apple, HAKA), email verification, organizations, spaces, calls, submissions (text and PDF), rounds, reviews and invitations. Outgoing mail, the database and the cache are configurable. Quotas, payment and LTI are not built yet.
+**Status.** The application has sign-in (email and password, Google, Apple, HAKA), email verification, organizations, spaces, calls, submissions (text, PDF, web pages, code and video), rubrics, rounds, reviews, invitations, AI reviews and credit sold through Paddle; [What peerview.it does today](../features.md) has the full list. Outgoing mail, the database, the cache and the folder for videos are configurable. Paying above the free limits and LTI are not built yet.
 
 **Tested (2026-11-15):** the test suite on Python 3.13 with SQLite and PostgreSQL 16; the configuration file, the migration command and the start command against PostgreSQL 16. **Not tested:** the systemd unit, the nginx configuration and a real Debian 13 host (treat them as an outline to adapt), live Google, Apple, HAKA or SMTP, Valkey itself.
 

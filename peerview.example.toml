@@ -13,6 +13,11 @@ base_url = "https://peerview.example"       # https requires a secret key
 [database]
 url = "postgresql+psycopg://peerview:password@localhost/peerview"
 
+# Videos are kept as files, not in the database (ADR 0037). Name a folder outside the
+# application's code that the service's user can write, and back it up with the database.
+[storage]
+files_dir = "/var/lib/peerview/files"
+
 [cache]
 # Valkey keeps the signed-in user close at hand. Without it an in-process cache is used,
 # which is right for one worker only.
