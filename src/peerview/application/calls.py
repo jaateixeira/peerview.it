@@ -117,6 +117,8 @@ class SubmissionView:
     guest: bool
     sees_ai_reviews: bool = False  # the author and the organizers; never reviewers (ADR 0025)
     sees_feedback: bool = False  # the reviews from people, once released (ADR 0028)
+    is_author: bool = False
+    manages: bool = False  # an organizer of the work's space: may pay to keep it (ADR 0039)
 
 
 @dataclass(frozen=True)
@@ -340,6 +342,8 @@ class CallsService:
             can_revise=is_author and open_ and Permission.SUBMIT in access.perms,
             can_share=is_author or Permission.CALLS_MANAGE in access.perms,
             guest=access.guest,
+            is_author=is_author and not access.guest,
+            manages=not access.guest and Permission.CALLS_MANAGE in access.perms,
             sees_ai_reviews=not access.guest
             and (is_author or Permission.CALLS_MANAGE in access.perms),
             sees_feedback=not access.guest

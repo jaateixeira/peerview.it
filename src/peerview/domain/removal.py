@@ -70,6 +70,35 @@ class RemovalRule:
         return max(due, notified_at + timedelta(days=self.notice_days))
 
 
+KEEP_DAYS = 30  # what one payment keeps a work's files for (ADR 0039)
+KEEP_UNIT = 10_000_000  # bytes: the price goes by every started 10 MB
+MAX_KEEP_CENTS = 100_000  # a thousand euros for 10 MB: more is a typing mistake
+
+
+@dataclass(frozen=True)
+class KeepPrice:
+    """What an organizer pays to keep a work's files 30 more days (ADR 0039)."""
+
+    cents_per_10mb: int = 0  # 0: this site does not sell it
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.cents_per_10mb <= MAX_KEEP_CENTS:
+            raise InvalidRemovalRule("keep_cents_per_10mb must be 0 (off) or a price in cents.")
+
+    @property
+    def selling(self) -> bool:
+        return self.cents_per_10mb > 0
+
+    def cents(self, size: int) -> int:
+        """The price for files of `size` bytes: every started 10 MB counts."""
+        return -(-max(size, 0) // KEEP_UNIT) * self.cents_per_10mb
+
+    def until(self, due: datetime, *, now: datetime) -> datetime:
+        """The day a payment made now keeps the files until: 30 days after the day they
+        would have gone, or after today if that day has passed."""
+        return max(due, now) + timedelta(days=KEEP_DAYS)
+
+
 @dataclass(frozen=True)
 class RoundStanding:
     """One round that reviews a work, as the removal rule sees it."""

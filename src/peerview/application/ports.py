@@ -263,8 +263,11 @@ class CallRepository(Protocol):
 
     def get_revision(self, submission_id: SubmissionId, number: int) -> Revision | None: ...
 
-    def revisions_of_kinds(self, type_keys: Sequence[str]) -> list[Revision]:
-        """Every revision whose work is of one of these kinds, oldest first (ADR 0038)."""
+    def revisions_of_kinds(
+        self, type_keys: Sequence[str], submission_id: SubmissionId | None = None
+    ) -> list[Revision]:
+        """Every revision whose work is of one of these kinds, oldest first (ADR 0038); with
+        `submission_id`, those of that one work."""
         ...
 
     def forget_file(self, submission_id: SubmissionId, number: int, artifact: Artifact) -> None:

@@ -255,14 +255,19 @@ class SqlCallRepository:
                     raise
         raise AssertionError("unreachable")
 
-    def revisions_of_kinds(self, type_keys: Sequence[str]) -> list[Revision]:
+    def revisions_of_kinds(
+        self, type_keys: Sequence[str], submission_id: SubmissionId | None = None
+    ) -> list[Revision]:
         if not type_keys:
             return []
+        wanted = select(revisions).where(revisions.c.type_key.in_(list(type_keys)))
+        if submission_id is not None:
+            wanted = wanted.where(revisions.c.submission_id == submission_id)
         with self._engine.connect() as conn:
             rows = conn.execute(
-                select(revisions)
-                .where(revisions.c.type_key.in_(list(type_keys)))
-                .order_by(revisions.c.created_at, revisions.c.submission_id, revisions.c.number)
+                wanted.order_by(
+                    revisions.c.created_at, revisions.c.submission_id, revisions.c.number
+                )
             ).all()
         return [_revision(row) for row in rows]
 

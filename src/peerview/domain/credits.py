@@ -28,6 +28,8 @@ class CreditKind(StrEnum):
     REFUND = "refund"  # Paddle refunded a purchase: reference is the adjustment (adj_...)
     HOLD = "hold"  # set aside for an AI review being written: reference is the AI review
     RELEASE = "release"  # what was held and not spent comes back: reference is the AI review
+    # paid to keep a work's video 30 more days (ADR 0039): reference is the work and the day
+    KEEP = "keep"
 
 
 @dataclass(frozen=True)

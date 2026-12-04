@@ -59,7 +59,9 @@
     <li>Videos: the video file is removed from our server
       {% if removal.reviewed_days %}{{ removal.reviewed_days }} day{{ '' if removal.reviewed_days == 1 else 's' }} after its review is over{% endif %}{% if removal.reviewed_days and removal.unreviewed_days %}, or {% endif %}{% if removal.unreviewed_days %}{{ removal.unreviewed_days }} day{{ '' if removal.unreviewed_days == 1 else 's' }} after it was handed in if it was never sent to review{% endif %}.
       We email its authors at least {{ removal.notice_days }} day{{ '' if removal.notice_days == 1 else 's' }} before, so they can download it.
-      Its reviews and comments stay. Our backups hold a removed video until they are replaced.</li>
+      Its reviews and comments stay. An organizer of the review space can keep a video
+      longer{% if sells_keeping %}, for a price (see <a href="/pricing#keeping">Pricing</a>){% else %} by asking us{% endif %}.
+      Our backups hold a removed video until they are replaced.</li>
     {% endif %}
     <li>A form filled in before signing in: one hour. A request prepared by an AI assistant: seven days.</li>
     <li>Purchases and credit history: as long as Finnish accounting law requires, up to ten years.</li>

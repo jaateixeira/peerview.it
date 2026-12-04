@@ -31,9 +31,12 @@ from peerview.application.calls import (
     InvalidShare,
     ShareLimitReached,
 )
+from peerview.application.credits import NotEnoughCredit
+from peerview.application.keeping import DayMoved, KeepingService, NothingToKeep, NotSelling
 from peerview.application.rubrics import RubricsService
 from peerview.application.tenancy import NotFound
 from peerview.domain.calls import CallAccess, CallId, InvalidCall, ShareTarget, SubmissionId
+from peerview.domain.credits import euros
 from peerview.domain.identity import User
 from peerview.domain.tenancy import GroupId, SpaceId
 
@@ -75,7 +78,13 @@ async def read_upload(form: FormData, artifact_type: ArtifactType) -> Upload:
     return found or Upload()
 
 
-def build_calls_router(*, calls: CallsService, rubrics: RubricsService, kit: WebKit) -> APIRouter:
+def build_calls_router(
+    *,
+    calls: CallsService,
+    rubrics: RubricsService,
+    kit: WebKit,
+    keeping: KeepingService | None = None,
+) -> APIRouter:
     router = APIRouter()
     run = run_in_threadpool
 
@@ -130,6 +139,10 @@ def build_calls_router(*, calls: CallsService, rubrics: RubricsService, kit: Web
     ) -> Response:
         sid = SubmissionId(submission_id)
         view = calls.submission_view(user.id, sid)
+        # The day a kept file (a video) leaves the server, for its author and organizers
+        keep = None
+        if keeping is not None and isinstance(view.artifact_type, KeepsFile):
+            keep = keeping.offer(user.id, sid)
         shown = view.latest if rev is None else calls.revision(user.id, sid, rev)
         shares = (
             calls.shares(user.id, ShareTarget.SUBMISSION, submission_id) if view.can_share else []
@@ -152,6 +165,8 @@ def build_calls_router(*, calls: CallsService, rubrics: RubricsService, kit: Web
                 "shares": shares,
                 "error": error,
                 "new_link": new_link,
+                "keep": keep,
+                "kept": "kept" in request.query_params,
             },
             status,
         )
@@ -372,6 +387,43 @@ def build_calls_router(*, calls: CallsService, rubrics: RubricsService, kit: Web
                 "Cache-Control": "private, no-store",
             },
         )
+
+    @router.post("/submissions/{submission_id}/keep")
+    async def keep_longer(request: Request, submission_id: str) -> Response:
+        """An organizer pays, from credit, to keep the work's video 30 more days (ADR 0039)."""
+        form = await kit.checked_form(request)
+        if form is None:
+            return kit.forbidden()
+        user = current_user(request)
+        if keeping is None:
+            raise NotFound
+        sid = SubmissionId(submission_id)
+        try:
+            await run(keeping.pay, user.id, sid, kit.text(form, "until")[:10])
+        except NotSelling:
+            raise NotFound from None
+        except NotEnoughCredit as short:
+            message = (
+                f"You have {euros(short.balance)} of credit and this costs "
+                f"{euros(short.needed)}. Buy credit first; nothing was taken."
+            )
+            return await run(
+                lambda: submission_page(request, user, submission_id, error=message, status=400)
+            )
+        except DayMoved:
+            message = (
+                "The day changed since this page was shown, so nothing was taken. Check the "
+                "day below and press again if you still want more."
+            )
+            return await run(
+                lambda: submission_page(request, user, submission_id, error=message, status=409)
+            )
+        except NothingToKeep:
+            message = "This video is not due to leave peerview.it: there is nothing to pay for."
+            return await run(
+                lambda: submission_page(request, user, submission_id, error=message, status=400)
+            )
+        return RedirectResponse(f"/submissions/{submission_id}?kept=1#keep", status_code=303)
 
     # -- review by link ----------------------------------------------------------------------
 

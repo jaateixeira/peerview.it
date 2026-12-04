@@ -49,6 +49,7 @@ from peerview.application.invitations import (
     InvitationsService,
     WrongEmail,
 )
+from peerview.application.keeping import KeepingService
 from peerview.application.organize import OrganizeService
 from peerview.application.prepared_requests import PreparedRequestsService
 from peerview.application.quick_review import QuickReviewService
@@ -116,6 +117,7 @@ def build_app(
     ai: AiReviewsService | None = None,
     credits: CreditsService | None = None,
     feedback: FeedbackService | None = None,
+    keeping: KeepingService | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -136,6 +138,11 @@ def build_app(
     templates.env.globals["seller"] = Seller.from_settings(settings)  # ADR 0026
     # When this site removes videos (ADR 0038): the privacy page says it, in its own numbers
     templates.env.globals["removal"] = settings.removal_rule
+    # What keeping a video longer costs, where this site sells it (ADR 0039)
+    templates.env.globals["keep_price"] = settings.keep_price
+    templates.env.globals["sells_keeping"] = (
+        keeping is not None and settings.removal_rule.active and settings.keep_price.selling
+    )
     local_time.install(templates.env)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     codec = SessionCodec(settings.secret_key)
@@ -204,7 +211,7 @@ def build_app(
     app.include_router(
         build_tenancy_router(tenancy=tenancy, kit=kit, anonymous_spaces=rounds.anonymous_spaces)
     )
-    app.include_router(build_calls_router(calls=calls, rubrics=rubrics, kit=kit))
+    app.include_router(build_calls_router(calls=calls, rubrics=rubrics, kit=kit, keeping=keeping))
     app.include_router(build_rubrics_router(rubrics=rubrics, kit=kit))
     app.include_router(
         build_rounds_router(

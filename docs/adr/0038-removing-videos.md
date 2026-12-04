@@ -1,6 +1,6 @@
 # 0038. Removing videos when their review is over, with three days' notice
 
-Status: accepted (2026-12-04). Builds on ADR 0037. Paying to keep a video longer is the next step and gets its own record.
+Status: accepted (2026-12-04). Builds on ADR 0037. Paying to keep a video longer followed in ADR 0039, which also puts the day on the work's page.
 
 ## Context
 Videos are large and stay on the server's disk (ADR 0037). Nothing removed them. The founder wants a job, run by cron, that reads a configuration file and removes videos by their state in the database, and that first emails people to back up their material within three days. Those who want a video kept on peerview.it should be able to pay for that.

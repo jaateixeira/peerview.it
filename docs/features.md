@@ -72,6 +72,7 @@ Every kind also takes comments about the whole work. An author can hand in a new
 | Progress: who handed in, who reviewed. | [0015](adr/0015-review-workspace.md) |
 | Paid reviews, terms only: a fee per review and payment terms, shown to reviewers; **Mark paid**. peerview.it handles no money for this. | [0030](adr/0030-paid-reviews-terms-only.md) |
 | Release: when all reviews are in or at the due time, as each is handed in, or when the organizer says. | [0028](adr/0028-release-and-identity-mask.md) |
+| Keep a video on the server 30 more days, paid from credit by size (€0.10 for every started 10 MB). Only organizers pay; the author sees the day and a download, never a price. | [0039](adr/0039-paying-to-keep-a-video.md) |
 
 ## 7. Anonymity
 
@@ -116,5 +117,5 @@ Each round sets, in each direction, who sees whom: open, reviewers hidden (the d
 | Launch from Moodle with grades returned, LTI 1.3 (M9). | [PLAN.md](PLAN.md) |
 | Code from a public git repository, and the changes between two versions. | [ADR 0035](adr/0035-code-review.md) |
 | Converting `.avi` and other videos, videos over 95 MB, AI reviews of video. | [ADR 0037](adr/0037-video-review.md) |
-| Paying to keep a video on the server longer (today an organizer asks, and the site's operator keeps it). | [ADR 0038](adr/0038-removing-videos.md) |
+| Paying for more than 500 MB of video a person, paying for several videos at once, and a summary for organizers of what is about to go. | [ADR 0039](adr/0039-paying-to-keep-a-video.md) |
 | Export or deletion of a person's own data. | [User manual, section 10](manuals/user-manual.md) |

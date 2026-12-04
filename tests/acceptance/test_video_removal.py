@@ -33,8 +33,8 @@ class RemovalJob:
         # and with whoever runs the tests on their own machine.
         started = datetime.now(UTC) - timedelta(seconds=5)
         every = self.job._calls.revisions_of_kinds
-        self.job._calls.revisions_of_kinds = lambda kinds: [  # type: ignore[method-assign]
-            revision for revision in every(kinds) if revision.created_at >= started
+        self.job._calls.revisions_of_kinds = lambda kinds, only=None: [  # type: ignore[method-assign]
+            revision for revision in every(kinds, only) if revision.created_at >= started
         ]
 
     def run_on_day(self, days: float):
@@ -66,7 +66,8 @@ def test_an_author_is_told_before_her_video_goes_and_then_her_page_says_it_was_r
     job.run_on_day(16)  # the round closed two days ago
     (mail,) = [m for m in outbox.sent if m[0] == email and "leaves peerview.it" in m[1]]
     assert 'Your video "Pitch" leaves peerview.it on' in mail[1]
-    assert "an organizer of the review space can ask us" in mail[2]
+    # this site sells more time (ADR 0039): the email names the price, for an organizer
+    assert "an organizer of the review space can keep it for 30 more days, for €0.10" in mail[2]
     link = re.search(r"\S+/raw\?download=1", mail[2])
     work = re.search(r"\S+/submissions/\w+$", mail[2], re.MULTILINE)
     assert link and work
