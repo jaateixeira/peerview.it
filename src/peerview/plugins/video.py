@@ -13,6 +13,7 @@ import json
 import math
 import struct
 from collections.abc import Iterator, Mapping
+from datetime import date
 from html import escape
 from typing import Any, BinaryIO, Literal
 
@@ -239,7 +240,27 @@ class VideoArtifact:
         return None
 
     def offers_download(self, artifact: Artifact) -> bool:
-        return self._note(artifact).get("download") is True
+        note = self._note(artifact)
+        return note.get("download") is True and "key" in note
+
+    def without_file(self, artifact: Artifact, removed_on: date) -> Artifact:
+        """The work once its video has left the server (ADR 0038): the note keeps how long
+        the video was, so comments at moments stay checked, and says when it was removed."""
+        old = self._note(artifact)
+        note = {
+            "seconds": old.get("seconds"),
+            "download": old.get("download") is True,
+            "removed": removed_on.isoformat(),
+        }
+        return Artifact(
+            self.key, artifact.media_type, json.dumps(note).encode(), artifact.filename, 0
+        )
+
+    def _removed_on(self, artifact: Artifact) -> date | None:
+        try:
+            return date.fromisoformat(str(self._note(artifact).get("removed", "")))
+        except ValueError:
+            return None
 
     def _length(self, artifact: Artifact) -> float | None:
         seconds = self._note(artifact).get("seconds")
@@ -250,6 +271,13 @@ class VideoArtifact:
     def render_html(self, artifact: Artifact, raw_url: str) -> str:
         """The browser's own player. static/js/video-review.js adds the steps back and
         forward, the marks of the comments and, for a reviewer, "Comment at"."""
+        removed = self._removed_on(artifact)
+        if removed is not None:
+            return (
+                '<div class="video-review video-gone"><p class="notice">This video was removed '
+                f"from peerview.it on {removed.day} {removed:%B %Y}. The reviews and the "
+                "comments stay.</p></div>"
+            )
         url = escape(raw_url, quote=True)
         length = self._length(artifact)
         about = f' data-seconds="{length}"' if length is not None else ""

@@ -282,6 +282,25 @@ kept_files = Table(
     Index("ix_kept_files_owner_id", "owner_id"),
 )
 
+# What the removal job remembers about each work whose files it removes (ADR 0038).
+file_removals = Table(
+    "file_removals",
+    metadata,
+    Column(
+        "submission_id",
+        String(64),
+        ForeignKey("submissions.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "org_id", String(64), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    ),
+    Column("notified_at", DateTime(timezone=True), nullable=True),  # its authors were told
+    Column("remove_on", DateTime(timezone=True), nullable=True),  # the day that email promised
+    Column("keep_until", DateTime(timezone=True), nullable=True),  # asked to be kept until then
+    Column("removed_at", DateTime(timezone=True), nullable=True),  # its files last removed
+)
+
 share_links = Table(
     "share_links",
     metadata,

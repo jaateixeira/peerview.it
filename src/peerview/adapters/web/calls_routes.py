@@ -361,6 +361,8 @@ def build_calls_router(*, calls: CallsService, rubrics: RubricsService, kit: Web
                 if not view.can_share:
                     return HTMLResponse("The author keeps this file for watching here.", 403)
             return kit.file_response(kept, name, attachment=download)
+        if calls.file_gone(artifact):
+            return kit.gone()
         return Response(
             artifact.content,
             media_type=artifact.media_type,

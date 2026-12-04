@@ -18,6 +18,7 @@ from loguru import logger
 
 from peerview.adapters.logs import LEVELS
 from peerview.domain.policy import DEFAULT_POLICY, VerificationPolicy, parse_actions
+from peerview.domain.removal import InvalidRemovalRule, RemovalRule
 
 # The product's old name, Previewit, is still read until the end of 2027 (ADR 0027): settings
 # named PREVIEWIT_* and the old config file paths, each with a warning.
@@ -42,6 +43,9 @@ class Settings:
     database_url: str = "sqlite:///peerview.db"
     # The folder for large files kept outside the database (videos, ADR 0037)
     files_dir: str = "peerview-files"
+    # When the daily job removes kept files (ADR 0038). Removes nothing until a day count
+    # is set: `python -m peerview.remove_files` reads this rule.
+    removal_rule: RemovalRule = field(default=RemovalRule())
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_user: str | None = None
@@ -123,6 +127,7 @@ class Settings:
             aliases=_aliases(env, base_url),
             database_url=env.get("PEERVIEW_DATABASE_URL", cls.database_url),
             files_dir=_get(env, "FILES_DIR") or cls.files_dir,
+            removal_rule=_removal_rule(env),
             smtp_host=_get(env, "SMTP_HOST"),
             smtp_port=int(_get(env, "SMTP_PORT") or cls.smtp_port),
             smtp_user=_get(env, "SMTP_USER"),
@@ -183,6 +188,17 @@ def _flag(env: Mapping[str, str], name: str, *, default: bool) -> bool:
     if raw not in ("true", "false", "1", "0", "yes", "no"):
         raise ConfigError(f"PEERVIEW_{name} must be true or false")
     return raw in ("true", "1", "yes")
+
+
+def _removal_rule(env: Mapping[str, str]) -> RemovalRule:
+    try:
+        return RemovalRule(
+            reviewed_days=_number(env, "REMOVE_REVIEWED_AFTER_DAYS", 0),
+            unreviewed_days=_number(env, "REMOVE_UNREVIEWED_AFTER_DAYS", 0),
+            notice_days=_number(env, "NOTICE_DAYS", 3),
+        )
+    except InvalidRemovalRule as problem:
+        raise ConfigError(f"[storage]: {problem}") from None
 
 
 def _number(env: Mapping[str, str], name: str, default: int) -> int:
@@ -299,6 +315,9 @@ _KEYS: dict[tuple[str, str], str] = {
     ("server", "secret_key"): "SECRET_KEY",
     ("database", "url"): "DATABASE_URL",
     ("storage", "files_dir"): "FILES_DIR",
+    ("storage", "remove_reviewed_after_days"): "REMOVE_REVIEWED_AFTER_DAYS",
+    ("storage", "remove_unreviewed_after_days"): "REMOVE_UNREVIEWED_AFTER_DAYS",
+    ("storage", "notice_days"): "NOTICE_DAYS",
     ("mail", "smtp_host"): "SMTP_HOST",
     ("mail", "smtp_port"): "SMTP_PORT",
     ("mail", "smtp_user"): "SMTP_USER",
@@ -348,6 +367,7 @@ _SECRET_FILES: dict[tuple[str, str], tuple[str, str]] = {
     ("login.apple", "private_key_file"): ("login.apple", "private_key"),
 }
 _PATH_KEYS = {
+    "FILES_DIR",
     "HAKA_CERT_FILE",
     "HAKA_KEY_FILE",
     "HAKA_METADATA_FILE",
@@ -367,7 +387,15 @@ _ALIASES_KEY = ("server", "aliases")
 _LOCAL_MODELS_KEY = ("ai", "local_models")
 _PROCESSORS_KEY = ("seller", "processors")
 _PACKS_KEY = ("paddle", "packs")
-_INT_KEYS = {"SMTP_PORT", "AI_LOCAL_CONTEXT", "AI_MARGIN_PERCENT", "AI_FEES_AND_TAX_PERCENT"}
+_INT_KEYS = {
+    "SMTP_PORT",
+    "AI_LOCAL_CONTEXT",
+    "AI_MARGIN_PERCENT",
+    "AI_FEES_AND_TAX_PERCENT",
+    "REMOVE_REVIEWED_AFTER_DAYS",
+    "REMOVE_UNREVIEWED_AFTER_DAYS",
+    "NOTICE_DAYS",
+}
 _BOOL_KEYS = {"AI_ENABLED"}
 
 

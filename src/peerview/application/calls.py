@@ -362,6 +362,10 @@ class CallsService:
         """The file of a work that is kept outside the database (a video, ADR 0037)."""
         return self._files.served(artifact)
 
+    def file_gone(self, artifact: Artifact) -> bool:
+        """Whether the work's file was kept outside the database and is no longer here."""
+        return self._files.gone(artifact)
+
     def revision_part(
         self, actor: UserId, submission_id: SubmissionId, number: int, name: str, raw_url: str
     ) -> Part:

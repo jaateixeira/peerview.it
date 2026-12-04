@@ -43,6 +43,7 @@ def build_reviews_router(
     reviews: ReviewsService,
     kit: WebKit,
     kept_file: Callable[[Artifact], ServedFile | None] = lambda artifact: None,
+    file_gone: Callable[[Artifact], bool] = lambda artifact: False,
 ) -> APIRouter:
     router = APIRouter()
     run = run_in_threadpool
@@ -103,6 +104,8 @@ def build_reviews_router(
                 return HTMLResponse("The author keeps this file for watching here.", 403)
             # never the author's file name: the reviewer may not know who wrote the work
             return kit.file_response(kept, kit.work_name(artifact.media_type), attachment=download)
+        if file_gone(artifact):
+            return kit.gone()
         return Response(
             artifact.content,
             media_type=artifact.media_type,

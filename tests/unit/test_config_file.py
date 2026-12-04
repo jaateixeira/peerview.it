@@ -6,6 +6,7 @@ import pytest
 
 from peerview.adapters.settings import ConfigError, load_settings
 from peerview.domain.policy import DEFAULT_POLICY, Action
+from peerview.domain.removal import RemovalRule
 
 
 def write(tmp_path: Path, text: str, name: str = "peerview.toml", mode: int = 0o600) -> Path:
@@ -20,6 +21,11 @@ def test_no_file_means_environment_only_with_safe_defaults():
     assert s.base_url == "http://localhost:8000" and s.secret_key
     assert s.verification_policy == DEFAULT_POLICY
     assert s.files_dir == "peerview-files"  # beside the development database
+    # videos stay until the file says otherwise, and people get three days (ADR 0038)
+    assert s.removal_rule == RemovalRule() and not s.removal_rule.active
+    assert s.removal_rule.notice_days == 3
+    with pytest.raises(ConfigError, match="notice_days must be at least 1"):
+        load_settings({"PEERVIEW_NOTICE_DAYS": "0"}, search=[])
     assert load_settings({"PEERVIEW_FILES_DIR": "/srv/films"}, search=[]).files_dir == "/srv/films"
 
 
@@ -33,6 +39,9 @@ def test_the_file_sets_everything(tmp_path: Path):
 
         [storage]
         files_dir = "/var/lib/peerview/files"
+        remove_reviewed_after_days = 30
+        remove_unreviewed_after_days = 60
+        notice_days = 5
 
         [database]
         url = "postgresql+psycopg://u:p@db/peerview"
@@ -59,6 +68,7 @@ def test_the_file_sets_everything(tmp_path: Path):
     assert s.base_url == "https://peereview.example" and s.secret_key == "s3cret"
     assert s.database_url.startswith("postgresql+psycopg://")
     assert s.files_dir == "/var/lib/peerview/files"
+    assert s.removal_rule == RemovalRule(reviewed_days=30, unreviewed_days=60, notice_days=5)
     assert (s.smtp_host, s.smtp_port, s.smtp_security) == ("smtp.example", 465, "ssl")
     assert s.mail_from == "peerview.it <no-reply@peereview.example>"
     assert (s.google_client_id, s.google_client_secret) == ("gid", "gsecret")

@@ -255,6 +255,25 @@ class SqlCallRepository:
                     raise
         raise AssertionError("unreachable")
 
+    def revisions_of_kinds(self, type_keys: Sequence[str]) -> list[Revision]:
+        if not type_keys:
+            return []
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                select(revisions)
+                .where(revisions.c.type_key.in_(list(type_keys)))
+                .order_by(revisions.c.created_at, revisions.c.submission_id, revisions.c.number)
+            ).all()
+        return [_revision(row) for row in rows]
+
+    def forget_file(self, submission_id: SubmissionId, number: int, artifact: Artifact) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(
+                update(revisions)
+                .where(revisions.c.submission_id == submission_id, revisions.c.number == number)
+                .values(content=artifact.content, size=artifact.size, digest=artifact.digest)
+            )
+
     def revision_infos(self, submission_id: SubmissionId) -> list[RevisionInfo]:
         with self._engine.connect() as conn:
             rows = conn.execute(
@@ -290,21 +309,7 @@ class SqlCallRepository:
                     revisions.c.submission_id == submission_id, revisions.c.number == number
                 )
             ).first()
-        if row is None:
-            return None
-        content = bytes(row.content)
-        # A work whose file is kept outside the database (a video, ADR 0037) weighs what
-        # its file weighs; its content here is only a note about it.
-        weight = row.size if row.size != len(content) else None
-        artifact = Artifact(row.type_key, row.media_type, content, row.filename, weight)
-        return Revision(
-            SubmissionId(row.submission_id),
-            OrgId(row.org_id),
-            row.number,
-            artifact,
-            UserId(row.created_by),
-            _utc(row.created_at),
-        )
+        return _revision(row) if row is not None else None
 
     # -- sharing ----------------------------------------------------------------------------
 
@@ -418,6 +423,22 @@ def _call_values(call: Call) -> dict[str, object]:
         "rubric_id": call.rubric_id,
         "access": call.access.value,
     }
+
+
+def _revision(row: Row) -> Revision:  # type: ignore[type-arg]
+    content = bytes(row.content)
+    # A work whose file is kept outside the database (a video, ADR 0037) weighs what its
+    # file weighs; its content here is only a note about it.
+    weight = row.size if row.size != len(content) else None
+    artifact = Artifact(row.type_key, row.media_type, content, row.filename, weight)
+    return Revision(
+        SubmissionId(row.submission_id),
+        OrgId(row.org_id),
+        row.number,
+        artifact,
+        UserId(row.created_by),
+        _utc(row.created_at),
+    )
 
 
 def _revision_values(

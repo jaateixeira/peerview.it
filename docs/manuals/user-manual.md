@@ -113,6 +113,7 @@ In Moodle, paste the space or call link into the course. Launch from Moodle with
 1. Open the call link you were sent (public or protected), verify your email, press **Join and submit**, and submit your text, PDF, code (a source file, or a zip or tar of them), video (MP4 or WebM, up to 95 MB) or the address of your web page. In a group, one member submits for all.
 2. When feedback is released, peerview.it emails you. Open **Feedback received** on the space page (or **Reviews received** on your work) to read each review: the answers per criterion and the comments with the passage they are about. For a PDF, each comment says its page; press **Show the comments on the pages** to see them numbered on your PDF (ADR 0032). When reviewers voted, the round shows every vote, their total and their average above the reviews (ADR 0036). For code, each comment says its file and lines and quotes them; press **Show the comments in the code** to read them under their lines (ADR 0035). For a video, each comment says its moment (*1:23*) or its stretch (*1:23 to 1:40*); press **Show the comments on the video** to see them as numbered marks on a line under the video, and press a mark to go there (ADR 0037). Reviewers appear as "Reviewer A", "Reviewer B" unless the round shows their names. Drafts never reach you. (ADR 0028)
 3. Write a response to each review. If there is another round, submit a revision. (M6 step 2)
+4. **A video does not stay for ever.** A site can remove video files some days after their review is over, or some days after they were handed in if they were never sent to review; its **Privacy** page says how many. peerview.it emails you at least three days before, with the day and a link that downloads your video: keep your own copy. Only the video file goes. Your work's page, the reviews and the comments with their moments stay, and the page says when the video was removed. If the video should stay on peerview.it longer, an organizer of the review space can ask for that through **Contact**; you are never asked to pay. A video stays while a round that reviews it is open, has no due time, or has reviews the organizer has not released. (ADR 0038)
 
 ## 7. Reviewer (M5)
 
@@ -154,7 +155,7 @@ Each round has a policy with independent directions.
 | | Free | Above the limit |
 |---|---|---|
 | Storage | Under 50 MB | The organizer pays |
-| Video | 95 MB a video and 500 MB a person, during the pilot | Not possible yet |
+| Video | 95 MB a video and 500 MB a person, during the pilot. The file is removed some days after its review is over, with an email at least three days before (ADR 0038) | An organizer can ask for a video to be kept longer; paying for that is planned |
 | Shares | Up to 100 per user | The organizer pays |
 | AI reviews by peerview.it's own models | 10 a day | Use your own key |
 | AI reviews by other models | With your own key, paid to the model's service | From your credit |
@@ -171,6 +172,7 @@ You can get a full refund within 30 days of buying, for any reason, at paddle.ne
 ## 10. Your data
 
 - You can export or delete your data. (planned; milestone not set)
-- Organizations set how long data is kept.
+- Organizations set how long data is kept. (planned)
+- Video files are removed by the site's own rule, after an email to their authors; see section 6 and the **Privacy** page. (ADR 0038)
 - peerview.it is open source (AGPL-3.0-or-later); every page links to the source code.
 - Report security or anonymity problems privately; see `SECURITY.md`.
