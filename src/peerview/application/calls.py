@@ -24,7 +24,9 @@ from peerview.application.ports import (
 )
 from peerview.application.tenancy import Forbidden, NotFound, TenancyService, VerificationRequired
 from peerview.application.verification import hash_token
+from peerview.application.work_files import ServedFile, WorkFiles
 from peerview.domain.calls import (
+    Artifact,
     Call,
     CallAccess,
     CallId,
@@ -165,8 +167,11 @@ class CallsService:
         now: Callable[[], datetime],
         *,
         policy: VerificationPolicy = DEFAULT_POLICY,
+        files: WorkFiles | None = None,
     ) -> None:
         self._repo = repo
+        # Work whose file is kept outside the database (a video, ADR 0037) goes through here
+        self._files = files or WorkFiles(artifacts, entitlements, None)
         self._tenancy = tenancy
         self._tenancy_repo = tenancy_repo
         self._users = users
@@ -296,7 +301,7 @@ class CallsService:
         self._need_verified(actor, Action.SUBMIT)
         party = self._party_for(actor, call, group_id)
         cleaned = clean_title(title)
-        artifact = self._artifacts.get(call.artifact_type).ingest(upload)
+        artifact = self._files.take(actor, call.org_id, call.artifact_type, upload)
         submission = Submission(
             SubmissionId(self._new_id()), call.org_id, call.space_id, call.id, party, cleaned,
             self._now(),
@@ -316,7 +321,8 @@ class CallsService:
         if not access.call.accepting(self._now()):
             raise CallClosed
         self._need_verified(actor, Action.SUBMIT)
-        artifact = self._artifacts.get(access.call.artifact_type).ingest(upload)
+        call = access.call
+        artifact = self._files.take(actor, call.org_id, call.artifact_type, upload)
         return self._repo.add_revision(submission.id, artifact, actor, self._now())
 
     def submission_view(self, actor: UserId, submission_id: SubmissionId) -> SubmissionView:
@@ -346,6 +352,15 @@ class CallsService:
         if revision is None:
             raise NotFound
         return revision
+
+    def checked(self, actor: UserId, type_key: str, upload: Upload) -> Artifact:
+        """The work this upload would become, with nothing kept yet: the kind's own checks
+        and, for a kind that keeps its file, the person's allowance. Raises ArtifactError."""
+        return self._files.check(actor, type_key, upload)
+
+    def kept_file(self, artifact: Artifact) -> ServedFile | None:
+        """The file of a work that is kept outside the database (a video, ADR 0037)."""
+        return self._files.served(artifact)
 
     def revision_part(
         self, actor: UserId, submission_id: SubmissionId, number: int, name: str, raw_url: str

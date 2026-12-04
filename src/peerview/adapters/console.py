@@ -24,6 +24,7 @@ def startup_panel(
     providers: Iterable[str],
     artifact_types: Iterable[str],
     log_level: str,
+    files: str = "",
 ) -> Panel:
     """Never includes secrets: only URLs without credentials, and on/off facts."""
     table = Table.grid(padding=(0, 2))
@@ -33,6 +34,8 @@ def startup_panel(
     if settings.aliases:
         table.add_row("Also answers at", ", ".join(settings.aliases))
     table.add_row("Database", _scheme(settings.database_url))
+    if files:
+        table.add_row("Files", files)
     table.add_row("Cache", cache_kind)
     table.add_row("Mail", mail_mode)
     table.add_row("Login", ", ".join(["password", *providers]))

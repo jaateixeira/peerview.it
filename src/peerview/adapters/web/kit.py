@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import mimetypes
+import re
 from contextvars import ContextVar
 from dataclasses import dataclass
 from html import escape
 
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 from loguru import logger
-from starlette.datastructures import FormData
+from starlette.datastructures import FormData, UploadFile
 from starlette.requests import Request
 from starlette.responses import Response
 
@@ -21,8 +22,17 @@ from peerview.adapters.web.session import (
     csrf_token_for,
     set_csrf_cookie,
 )
-from peerview.application.artifacts import Part
+from peerview.application.artifacts import Part, Upload
+from peerview.application.work_files import ServedFile
 from peerview.domain.rubrics import DEFAULT_VOTE, VoteScale
+
+# Larger bodies are refused before they are read. A reverse proxy should enforce the same
+# limits for requests that do not announce their size. Someone signed in may send a video
+# (ADR 0037); a visitor's file is kept in the database while they sign in, so it stays small.
+MAX_BODY_BYTES = 12_000_000
+MAX_SIGNED_IN_BODY_BYTES = 100_000_000
+IN_MEMORY_BYTES = 10_000_000  # a larger file is left where the upload put it
+_OPTION = re.compile(r"opt_([a-z_]{1,30})")
 
 # Why this request's form was refused, so forbidden() can say it (one value per request task).
 _refusal: ContextVar[FormRefusal | None] = ContextVar("form_refusal", default=None)
@@ -124,6 +134,57 @@ class WebKit:
             piece.content,
             media_type=piece.media_type,
             headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
+        )
+
+    @staticmethod
+    def too_big(request: Request, *, signed_in: bool) -> bool:
+        """Whether the request announces a body over the limit: refused before it is read."""
+        limit = MAX_SIGNED_IN_BODY_BYTES if signed_in else MAX_BODY_BYTES
+        try:
+            return int(request.headers.get("content-length", "0")) > limit
+        except ValueError:
+            return True
+
+    @staticmethod
+    def upload_options(form: FormData) -> dict[str, str]:
+        """What the person ticked among a kind of work's own choices (`opt_<name>` fields)."""
+        found: dict[str, str] = {}
+        for key, value in list(form.items())[:60]:
+            named = _OPTION.fullmatch(key)
+            if named and isinstance(value, str) and value:
+                found[named.group(1)] = value[:100]
+        return found
+
+    @staticmethod
+    async def file_upload(
+        form: FormData, key: str, *, keep_whole: bool, read_limit: int = IN_MEMORY_BYTES + 1
+    ) -> Upload | None:
+        """The file sent under `key`. A file over 10 MB stays where the upload put it when
+        `keep_whole` (a video, ADR 0037); otherwise only `read_limit` bytes are read, enough
+        for the kind of work to say it is too large."""
+        value = form.get(key)
+        if not isinstance(value, UploadFile) or not value.filename:
+            return None
+        options = WebKit.upload_options(form)
+        size = value.size
+        if size is None:
+            size = value.file.seek(0, 2)
+        await value.seek(0)
+        if keep_whole and size > IN_MEMORY_BYTES:
+            return Upload(file=value.file, size=size, filename=value.filename, options=options)
+        content = await value.read(read_limit)
+        return Upload(content=content, filename=value.filename, options=options)
+
+    @staticmethod
+    def file_response(served: ServedFile, name: str, *, attachment: bool = False) -> Response:
+        """A kept file (a video, ADR 0037), sent in pieces: the browser asks for the byte
+        ranges it plays. Private, and never taken for another kind of file."""
+        return FileResponse(
+            served.path,
+            media_type=served.media_type,
+            filename=name,
+            content_disposition_type="attachment" if attachment else "inline",
+            headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=600"},
         )
 
     @staticmethod

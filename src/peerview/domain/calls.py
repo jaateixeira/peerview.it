@@ -50,10 +50,13 @@ class Artifact:
     media_type: str
     content: bytes
     filename: str | None = None
+    # Bytes of the work when its file is kept outside the database and `content` is only a
+    # note about it (a video, ADR 0037). Known when the work is handed in.
+    weight: int | None = None
 
     @property
     def size(self) -> int:
-        return len(self.content)
+        return len(self.content) if self.weight is None else self.weight
 
     @property
     def digest(self) -> str:

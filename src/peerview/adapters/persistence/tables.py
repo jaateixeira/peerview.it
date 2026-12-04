@@ -1,6 +1,7 @@
 """SQLAlchemy Core table definitions. The Alembic migrations must match these."""
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Column,
     DateTime,
@@ -261,6 +262,24 @@ revisions = Table(
     ForeignKeyConstraint(
         ["submission_id", "org_id"], ["submissions.id", "submissions.org_id"], ondelete="CASCADE"
     ),
+)
+
+# Large files kept outside the database (videos, ADR 0037): who keeps which file, for each
+# person's allowance. The bytes are on disk, named by `key`, the SHA-256 of the file.
+kept_files = Table(
+    "kept_files",
+    metadata,
+    Column("id", String(64), primary_key=True),
+    Column(
+        "org_id", String(64), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    ),
+    Column("owner_id", String(64), ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("key", String(64), nullable=False),
+    Column("size", BigInteger, nullable=False),
+    Column("media_type", String(100), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    UniqueConstraint("owner_id", "key", name="uq_kept_files_owner_key"),
+    Index("ix_kept_files_owner_id", "owner_id"),
 )
 
 share_links = Table(

@@ -17,8 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData, UploadFile
 from starlette.responses import Response
 
-from peerview.adapters.web.calls_routes import MAX_BODY_BYTES
-from peerview.adapters.web.kit import WebKit
+from peerview.adapters.web.kit import MAX_BODY_BYTES, WebKit
 from peerview.adapters.web.limits import RateLimiter
 from peerview.adapters.web.tenancy_routes import current_user
 from peerview.application.ai_reviews import AiChoice, AiReviewsService, InvalidAiRequest

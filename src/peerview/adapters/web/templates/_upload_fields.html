@@ -5,5 +5,9 @@
 {% elif t.input_kind == 'url' %}
 {% with web_address = '' %}{% include "_web_address_field.html" %}{% endwith %}
 {% else %}
-<label class="field">File <input type="file" name="file" accept="{{ t.accept }}" required></label>
+<label class="field">File <small>(up to {{ (t.max_bytes / 1000000) | round | int }} MB)</small>
+  <input type="file" name="file" accept="{{ t.accept }}" required></label>
+{% for c in t.upload_options | default([]) %}
+<label class="check"><input type="checkbox" name="opt_{{ c.name }}"> {{ c.label }}</label>
+{% endfor %}
 {% endif %}

@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import BinaryIO, Protocol, runtime_checkable
 
+from peerview.application.artifacts import KeptFile
 from peerview.domain.calls import (
     Artifact,
     Call,
@@ -280,8 +281,30 @@ class CallRepository(Protocol):
     def share_grants_for(self, user_id: UserId) -> list[ShareGrant]: ...
 
 
+@runtime_checkable
+class FileStore(Protocol):
+    """Large files kept outside the database (videos, ADR 0037), named by the SHA-256 of
+    their bytes, with a note of who keeps which."""
+
+    def keep(self, source: BinaryIO, *, owner: UserId, org_id: OrgId, media_type: str) -> KeptFile:
+        """Copy the file from its start to its end and keep it for `owner`."""
+        ...
+
+    def path(self, key: str) -> str | None:
+        """Where the kept file is, for the web server to send it; None if there is none."""
+        ...
+
+    def kept_by(self, owner: UserId) -> int:
+        """Bytes of the files this person keeps."""
+        ...
+
+
 class Entitlements(Protocol):
     """What a user's plan allows. Limits are decided here, never by `if plan == ...`."""
+
+    def file_allowance(self, user_id: UserId) -> int:
+        """Bytes of kept files (videos, ADR 0037) this person may have in all."""
+        ...
 
     def may_create_share(self, user_id: UserId, shares_so_far: int) -> bool: ...
 

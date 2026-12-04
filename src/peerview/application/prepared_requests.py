@@ -63,6 +63,8 @@ class PreparedRequest:
     # a visitor asked for a statement and a vote (ADR 0036): the lowest and highest vote and
     # what each means, as typed; empty when not asked
     vote: tuple[str, ...] = ()
+    # what a visitor ticked among the choices of a kind of work (ADR 0037): names only
+    options: tuple[str, ...] = ()
 
 
 class PreparedRequestRepository(Protocol):
@@ -143,6 +145,7 @@ class PreparedRequestsService:
         ai_models: Sequence[str] = (),
         hide_author: bool = False,
         vote: Sequence[str] = (),
+        options: Sequence[str] = (),
     ) -> str:
         """Keep a form filled in before signing in, file included, for an hour (ADR 0024).
         The form itself has checked what is cheap to check; the rest is checked on sending."""
@@ -159,6 +162,7 @@ class PreparedRequestsService:
             tuple(dict.fromkeys(m.strip()[:200] for m in ai_models if m.strip()))[:MAX_AI_MODELS],
             hide_author,
             tuple(part.strip()[:200] for part in vote) if len(vote) == 4 else (),
+            tuple(name[:30] for name in options)[:10],
         )  # fmt: skip
         return self._keep(prepared)
 

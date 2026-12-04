@@ -15,8 +15,7 @@ from starlette.datastructures import FormData, UploadFile
 from starlette.responses import Response
 
 from peerview.adapters.web.ai_routes import choices_context, choices_from, upload_from
-from peerview.adapters.web.calls_routes import MAX_BODY_BYTES
-from peerview.adapters.web.kit import VoteFields, WebKit
+from peerview.adapters.web.kit import IN_MEMORY_BYTES, VoteFields, WebKit
 from peerview.adapters.web.limits import RateLimiter
 from peerview.adapters.web.local_time import BadTime, parse_day_time, viewer_zone
 from peerview.adapters.web.pages_routes import check_page
@@ -67,6 +66,8 @@ class Draft(VoteFields):
     due_time: str = "16:00"
     send_emails: bool = True
     hide_author: bool = False  # double-anonymous: reviewers do not see the author (ADR 0029)
+    # what is ticked among the choices of a kind of work ("Reviewers may download the video")
+    options: tuple[str, ...] = ()
 
 
 def vote_to_keep(draft: VoteFields) -> tuple[str, ...]:
@@ -107,13 +108,6 @@ async def uploaded(form: FormData, key: str) -> tuple[str, bytes] | None:
     return None
 
 
-def too_big(request: Request) -> bool:
-    try:
-        return int(request.headers.get("content-length", "0")) > MAX_BODY_BYTES
-    except ValueError:
-        return True
-
-
 def build_quick_review_router(
     *,
     quick: QuickReviewService,
@@ -152,6 +146,7 @@ def build_quick_review_router(
                 "visitor": user is None,
                 "live_check": user is not None,  # only accounts make peerview.it fetch pages
                 "samples": SAMPLES,
+                "file_choices": quick.file_choices(),
                 "max_emails": MAX_EMAILS,
                 **(extra or {}),
             },
@@ -184,6 +179,7 @@ def build_quick_review_router(
             due_time=found.due_time or "16:00",
             kept_file=found.file_name if found.file_content is not None else "",
             hide_author=found.hide_author,
+            options=found.options,
             **asdict(kept_vote(found.vote)),
         )
         page, problem = (None, None)
@@ -233,7 +229,7 @@ def build_quick_review_router(
 
     @router.post("/review/emails/import", response_class=HTMLResponse)
     async def import_emails(request: Request) -> Response:
-        if too_big(request):
+        if kit.too_big(request, signed_in=False):
             return HTMLResponse("That upload is too large.", 413)
         form = await kit.checked_form(request)
         if form is None:
@@ -265,6 +261,11 @@ def build_quick_review_router(
         ai_models: list[str],
     ) -> Response:
         if picked is not None:
+            if len(picked[1]) > IN_MEMORY_BYTES:  # kept in the database while they sign in
+                return again(
+                    "Sign in first to upload a file over 10 MB: a video can be up to 95 MB.",
+                    found,
+                )
             try:  # the kind and size of a file can be checked now; a web page waits
                 await run(quick.check_upload, Upload(content=picked[1], filename=picked[0]))
             except ArtifactError as problem:
@@ -286,6 +287,7 @@ def build_quick_review_router(
                     ai_models=ai_models,  # the models only: keys are never kept
                     hide_author=draft.hide_author,
                     vote=vote_to_keep(draft),
+                    options=draft.options,
                 )
             )  # fmt: skip
         except InvalidPreparedRequest as problem:
@@ -298,7 +300,7 @@ def build_quick_review_router(
         user: User | None = request.state.user
         if user is not None and user.is_guest:
             return RedirectResponse("/account/new", status_code=303)
-        if too_big(request):
+        if kit.too_big(request, signed_in=user is not None):
             return HTMLResponse("That upload is too large.", 413)
         form = await kit.checked_form(request)
         if form is None:
@@ -313,8 +315,10 @@ def build_quick_review_router(
             due_time=kit.text(form, "due_time").strip() or "16:00",
             send_emails=kit.text(form, "send_emails") == "on",
             hide_author=kit.text(form, "anonymity") == "double_anonymous",
+            options=tuple(kit.upload_options(form)),
             **asdict(kit.vote_fields(form)),
         )
+        ticked = dict.fromkeys(draft.options, "on")
 
         token = kit.text(form, "prepared")  # prepared by an assistant or kept for a visitor
         kept = await run(prepared.open, token) if token else None
@@ -361,7 +365,11 @@ def build_quick_review_router(
         if draft.web_address and (picked is not None or draft.text.strip()):
             return again("Give one thing to review: a file, a web page or pasted text.", found)
         if picked is not None:
-            upload = Upload(content=picked[1], filename=picked[0])
+            upload = Upload(content=picked[1], filename=picked[0], options=ticked)
+            if user is not None and len(picked[1]) > IN_MEMORY_BYTES:
+                # over 10 MB: left where the upload put it, for a kind that keeps its file
+                whole = await kit.file_upload(form, "file", keep_whole=True)
+                upload = whole or upload
             title = draft.title or title_from(picked[0])
         elif draft.web_address:
             upload, title = Upload(url=draft.web_address), draft.title  # the page names itself

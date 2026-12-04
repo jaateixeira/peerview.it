@@ -43,6 +43,9 @@ class OrganizeWorld(InviteWorld):
 class NoShares:
     """An organizer who has used up the plan's sharing limit."""
 
+    def file_allowance(self, user_id: UserId) -> int:
+        return 0
+
     def may_create_share(self, user_id: UserId, shares_so_far: int) -> bool:
         return False
 

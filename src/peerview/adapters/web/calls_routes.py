@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
-from starlette.datastructures import FormData, UploadFile
+from starlette.datastructures import FormData
 from starlette.responses import Response
 
 from peerview.adapters.web.kit import WebKit
@@ -18,6 +18,7 @@ from peerview.adapters.web.tenancy_routes import current_user
 from peerview.application.artifacts import (
     ArtifactError,
     ArtifactType,
+    KeepsFile,
     UnknownArtifactType,
     Upload,
     render_work,
@@ -35,10 +36,6 @@ from peerview.application.tenancy import NotFound
 from peerview.domain.calls import CallAccess, CallId, InvalidCall, ShareTarget, SubmissionId
 from peerview.domain.identity import User
 from peerview.domain.tenancy import GroupId, SpaceId
-
-# Larger bodies are refused before they are read. A reverse proxy should enforce the same
-# limit for requests that do not announce their size.
-MAX_BODY_BYTES = 12_000_000
 
 
 def parse_deadline(value: str, zone: tzinfo = UTC) -> datetime | None:
@@ -68,11 +65,14 @@ async def read_upload(form: FormData, artifact_type: ArtifactType) -> Upload:
     if artifact_type.input_kind == "url":
         value = form.get("web_address")
         return Upload(url=value if isinstance(value, str) else "")
-    value = form.get("file")
-    if isinstance(value, UploadFile) and value.filename:
-        content = await value.read(artifact_type.max_bytes + 1)
-        return Upload(content=content, filename=value.filename)
-    return Upload()
+    # A kind that keeps its file (a video, ADR 0037) reads it from where the upload put it
+    found = await WebKit.file_upload(
+        form,
+        "file",
+        keep_whole=isinstance(artifact_type, KeepsFile),
+        read_limit=artifact_type.max_bytes + 1,
+    )
+    return found or Upload()
 
 
 def build_calls_router(*, calls: CallsService, rubrics: RubricsService, kit: WebKit) -> APIRouter:
@@ -157,13 +157,12 @@ def build_calls_router(*, calls: CallsService, rubrics: RubricsService, kit: Web
         )
 
     def too_big(request: Request) -> bool:
-        try:
-            return int(request.headers.get("content-length", "0")) > MAX_BODY_BYTES
-        except ValueError:
-            return True
+        return kit.too_big(request, signed_in=request.state.user is not None)
 
     def too_big_response() -> Response:
-        return HTMLResponse("That upload is too large.", 413)
+        return HTMLResponse(
+            "That upload is too large: a video can be up to 95 MB, other files up to 10 MB.", 413
+        )
 
     # -- calls ---------------------------------------------------------------------------------
 
@@ -354,6 +353,14 @@ def build_calls_router(*, calls: CallsService, rubrics: RubricsService, kit: Web
         revision = await run(calls.revision, user.id, SubmissionId(submission_id), number)
         artifact = revision.artifact
         name = _safe_filename(artifact.filename or f"{artifact.type_key}-{number}")
+        kept = calls.kept_file(artifact)
+        if kept is not None:  # a video: sent in the byte ranges the player asks for
+            download = "download" in request.query_params
+            if download and not kept.download:  # the author's own choice does not bind them
+                view = await run(calls.submission_view, user.id, SubmissionId(submission_id))
+                if not view.can_share:
+                    return HTMLResponse("The author keeps this file for watching here.", 403)
+            return kit.file_response(kept, name, attachment=download)
         return Response(
             artifact.content,
             media_type=artifact.media_type,

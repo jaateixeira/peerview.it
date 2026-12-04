@@ -130,7 +130,14 @@ def test_oversized_uploads_are_refused_before_they_are_read():
         data={"csrf": token, "title": "Big"},
         files={"file": ("big.pdf", b"%PDF-" + b"x" * 12_100_000, "application/pdf")},
     )
-    assert r.status_code == 413
+    assert r.status_code == 400 and "too large" in r.text  # read no further than its limit
+    # over what anyone may send (a video, ADR 0037, is the largest): refused before reading
+    r = sam.post(
+        f"{call}/submissions",
+        content=b"x",
+        headers={"content-length": "100000001", "content-type": "multipart/form-data; boundary=x"},
+    )
+    assert r.status_code == 413 and "95 MB" in r.text
 
 
 def test_group_work_is_submitted_by_the_group():

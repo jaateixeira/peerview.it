@@ -6,9 +6,10 @@ branches on a type key; it asks the registry for the plugin and calls it.
 
 from __future__ import annotations
 
+import io
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, replace
-from typing import Literal, Protocol, runtime_checkable
+from dataclasses import dataclass, field, replace
+from typing import BinaryIO, Literal, Protocol, runtime_checkable
 
 from peerview.application.web_pages import PageChecker, PageReader
 from peerview.domain.calls import Artifact
@@ -24,6 +25,33 @@ class Upload:
     content: bytes | None = None  # from a file
     filename: str | None = None
     url: str | None = None  # the address of a web page (ADR 0022)
+    # A file too large to read into memory, where the upload put it (ADR 0037). Only a kind
+    # of work that keeps its file (`KeepsFile`) takes one; `size` is its length in bytes.
+    file: BinaryIO | None = None
+    size: int = 0
+    # What the person ticked among the kind's own choices (`HasUploadOptions`), by name
+    options: Mapping[str, str] = field(default_factory=dict[str, str])
+
+    @property
+    def length(self) -> int:
+        """Bytes of the uploaded file, wherever it is."""
+        return len(self.content) if self.content is not None else self.size
+
+    def open(self) -> BinaryIO:
+        """The uploaded file from its start, from memory or from where the upload put it."""
+        if self.file is not None:
+            self.file.seek(0)
+            return self.file
+        return io.BytesIO(self.content or b"")
+
+    def head(self, count: int = 64) -> bytes:
+        """The first bytes of the uploaded file: enough to tell what it is."""
+        if self.content is not None:
+            return self.content[:count]
+        if self.file is None:
+            return b""
+        self.file.seek(0)
+        return self.file.read(count)
 
 
 @runtime_checkable
@@ -61,6 +89,50 @@ class NamesPlaces(Protocol):
         """Where a comment is pinned, in a few words ("Page 3, marked area"); "" for a comment
         on the whole work."""
         ...
+
+
+@dataclass(frozen=True)
+class KeptFile:
+    """A file kept outside the database: its key (the SHA-256 of its bytes) and its size."""
+
+    key: str
+    size: int
+
+
+@runtime_checkable
+class KeepsFile(Protocol):
+    """An artifact type whose work is a large file kept outside the database, such as a video
+    (ADR 0037). `ingest` checks the upload and returns the work without its file; the core
+    then keeps the file and hands the work back through `with_file`. The addresses that
+    serve a work's file serve the kept file, with byte ranges."""
+
+    def with_file(self, artifact: Artifact, kept: KeptFile) -> Artifact:
+        """The work, now naming its kept file."""
+        ...
+
+    def file_of(self, artifact: Artifact) -> KeptFile | None:
+        """The kept file of a work; None if it names none."""
+        ...
+
+    def offers_download(self, artifact: Artifact) -> bool:
+        """Whether the author lets reviewers download the file."""
+        ...
+
+
+@dataclass(frozen=True)
+class UploadOption:
+    """A choice the author ticks when handing in work of one kind."""
+
+    name: str  # the form sends it as `opt_<name>`
+    label: str
+
+
+@runtime_checkable
+class HasUploadOptions(Protocol):
+    """An artifact type with choices of its own on the form that hands work in. What the
+    author ticked reaches `ingest` in `Upload.options`."""
+
+    upload_options: tuple[UploadOption, ...]
 
 
 @dataclass(frozen=True)

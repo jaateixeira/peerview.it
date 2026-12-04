@@ -214,7 +214,7 @@ def build_app(
             invitations=invitations, kit=kit, auth=auth, verification=verification, codec=codec
         )
     )
-    app.include_router(build_reviews_router(reviews=reviews, kit=kit))
+    app.include_router(build_reviews_router(reviews=reviews, kit=kit, kept_file=calls.kept_file))
     if feedback is not None:
         app.include_router(build_feedback_router(feedback=feedback, kit=kit))
     app.include_router(

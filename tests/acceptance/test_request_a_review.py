@@ -150,7 +150,7 @@ def test_a_file_that_cannot_be_reviewed_is_explained_and_nothing_is_lost(page: P
     request.type_reviewers(friend)
     request.send()
     expect(
-        page.get_by_role("alert").filter(has_text="PDF files, code and plain text")
+        page.get_by_role("alert").filter(has_text="PDF files, code, videos and plain text")
     ).to_be_visible()
     expect(page.get_by_label("Email addresses")).to_have_value(friend)
 

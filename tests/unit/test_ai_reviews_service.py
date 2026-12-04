@@ -84,6 +84,9 @@ class Jobs:
 class Limits:
     free_per_day = 2
 
+    def file_allowance(self, user_id: UserId) -> int:
+        return 0
+
     def may_create_share(self, user_id: UserId, shares_so_far: int) -> bool:
         return True
 
