@@ -55,6 +55,12 @@
     <li>Your account: until you ask us to delete it.</li>
     <li>Work, reviews and AI reviews: as long as the review space they belong to keeps them, or
       until your account is deleted.</li>
+    {% if removal.active %}
+    <li>Videos: the video file is removed from our server
+      {% if removal.reviewed_days %}{{ removal.reviewed_days }} day{{ '' if removal.reviewed_days == 1 else 's' }} after its review is over{% endif %}{% if removal.reviewed_days and removal.unreviewed_days %}, or {% endif %}{% if removal.unreviewed_days %}{{ removal.unreviewed_days }} day{{ '' if removal.unreviewed_days == 1 else 's' }} after it was handed in if it was never sent to review{% endif %}.
+      We email its authors at least {{ removal.notice_days }} day{{ '' if removal.notice_days == 1 else 's' }} before, so they can download it.
+      Its reviews and comments stay. Our backups hold a removed video until they are replaced.</li>
+    {% endif %}
     <li>A form filled in before signing in: one hour. A request prepared by an AI assistant: seven days.</li>
     <li>Purchases and credit history: as long as Finnish accounting law requires, up to ten years.</li>
     <li>Server logs: at most 90 days.</li>

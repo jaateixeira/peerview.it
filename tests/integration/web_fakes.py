@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import secrets
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import count
@@ -28,7 +28,10 @@ from peerview.adapters.persistence.memory import (
 from peerview.adapters.persistence.memory_ai_reviews import InMemoryAiReviewRepository
 from peerview.adapters.persistence.memory_calls import InMemoryCallRepository
 from peerview.adapters.persistence.memory_credits import InMemoryCreditRepository
-from peerview.adapters.persistence.memory_files import InMemoryFileLedger
+from peerview.adapters.persistence.memory_files import (
+    InMemoryFileLedger,
+    InMemoryRemovalRepository,
+)
 from peerview.adapters.persistence.memory_prepared import InMemoryPreparedRequestRepository
 from peerview.adapters.persistence.memory_reviews import InMemoryReviewRepository
 from peerview.adapters.persistence.memory_rounds import InMemoryRoundRepository
@@ -43,6 +46,7 @@ from peerview.application.calls import CallsService
 from peerview.application.credits import CreditsService
 from peerview.application.criteria import CriterionRegistry
 from peerview.application.feedback import FeedbackService
+from peerview.application.file_removal import FileRemovalService
 from peerview.application.invitations import InvitationsService
 from peerview.application.organize import OrganizeService
 from peerview.application.ports import MailError
@@ -57,6 +61,7 @@ from peerview.application.work_files import WorkFiles
 from peerview.domain.credits import CreditPack
 from peerview.domain.identity import Email, ExternalClaims, Provider, UserId
 from peerview.domain.policy import DEFAULT_POLICY, VerificationPolicy
+from peerview.domain.removal import RemovalRule
 from peerview.plugins.allocation import ManualStrategy, RandomStrategy, RoundRobinStrategy
 from peerview.plugins.code import CodeArtifact
 from peerview.plugins.criteria import (
@@ -162,6 +167,8 @@ class Harness:
     feedback: FeedbackService
     entitlements: Allowance
     files_dir: Path  # where videos are kept: a folder of this harness alone
+    # The job that removes videos (ADR 0038), on this harness's stores, with a given rule
+    removal: Callable[[RemovalRule], FileRemovalService]
 
     def new_client(self) -> TestClient:
         """Another browser: same app, its own cookies."""
@@ -175,6 +182,7 @@ def make_harness(
     policy: VerificationPolicy = DEFAULT_POLICY,
     aliases: tuple[str, ...] = (),
     with_ai: bool = True,
+    removal_rule: RemovalRule | None = None,
 ) -> Harness:
     ids = count(1)
     prepared_repo = InMemoryPreparedRequestRepository()
@@ -282,8 +290,17 @@ def make_harness(
     settings = Settings(
         secret_key="test-secret", base_url=base_url, verification_policy=policy, aliases=aliases,
         paddle_client_token="test_client_token", paddle_webhook_secret=PADDLE_SECRET,
-        paddle_packs=(("pri_5", 5), ("pri_10", 10)), **SELLER,  # type: ignore[arg-type]
+        paddle_packs=(("pri_5", 5), ("pri_10", 10)),
+        removal_rule=removal_rule or RemovalRule(), **SELLER,  # type: ignore[arg-type]
     )  # fmt: skip
+    removal_records = InMemoryRemovalRepository()
+
+    def removal(rule: RemovalRule) -> FileRemovalService:
+        return FileRemovalService(
+            call_repo, round_repo, review_repo, tenancy_repo, users, kinds, file_store,
+            removal_records, outbox, base_url, clock, rule,
+        )  # fmt: skip
+
     app = build_app(
         settings, auth, verification, tenancy, calls, rubrics, rounds, reviews, invitations, quick,
         dict(providers or {}), pages=pages,
@@ -298,7 +315,7 @@ def make_harness(
     client = TestClient(app, base_url=base_url, follow_redirects=False)
     return Harness(
         client, auth, outbox, clock, app, base_url, pages, prepared_repo, ai_writer, ai_jobs,
-        ai_repo, credits, feedback, entitlements, files_dir,
+        ai_repo, credits, feedback, entitlements, files_dir, removal,
     )  # fmt: skip
 
 

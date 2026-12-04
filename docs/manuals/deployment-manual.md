@@ -92,6 +92,9 @@ url = "postgresql+psycopg://peerview:PASSWORD@localhost/peerview"
 
 [storage]
 files_dir = "/var/lib/peerview/files"   # videos are kept here, not in the database (ADR 0037)
+# remove_reviewed_after_days = 30       # a video goes 30 days after its review is over (ADR 0038)
+# remove_unreviewed_after_days = 60     # one never sent to review goes 60 days after it was handed in
+# notice_days = 3                       # its authors are emailed this many days before
 
 [mail]
 smtp_host = "smtp.example.org"
@@ -194,6 +197,34 @@ sudo install -d -o peerview -g peerview -m 750 /var/lib/peerview/files
 ```
 
 The service must be able to write there: with `ProtectSystem=full` in the unit, `/var/lib` stays writable. On start the summary shows a line `Files` with the folder; if it says `none: videos are refused`, the log says why, the site runs, and anyone handing in a video is told the site cannot keep it. Each person may keep 500 MB of video, so plan the disk for that. A video being uploaded waits in the service's temporary folder (`/tmp`, private to the unit) until it is checked: keep 100 MB free there for each upload at the same time. Nothing is converted and `ffmpeg` is not needed.
+
+**Removing videos (ADR 0038).** A site removes no video until `[storage]` sets `remove_reviewed_after_days` or `remove_unreviewed_after_days` (0 or absent: never). Then a command, run once a day, emails each author at least `notice_days` days (3 unless set) before the video file of their work is removed, and removes it on the promised day. The work, its reviews and its comments stay; the page says when the video was removed.
+
+- A review is over when every round that reviews the work has passed its due time and, where reviews were handed in, the authors can read them. A round with no due time, or one whose organizer holds its reviews back, keeps its videos.
+- Nothing is removed without an email first: if mail fails, or no author has a confirmed address, the video stays and the command says so.
+- The command removes only what a work names. It needs the same Python environment as the site (after an update, `uv sync` first): with the video plugin missing it finds nothing and removes nothing.
+
+Try it, then schedule it as the service's user, with the site's configuration:
+
+```bash
+sudo -u peerview -H /opt/peerview/app/.venv/bin/python -m peerview.remove_files --dry-run
+```
+
+```cron
+# /etc/cron.d/peerview-remove-files: every day at 03:17
+17 3 * * * peerview cd /opt/peerview/app && .venv/bin/python -m peerview.remove_files 2>&1 | logger -t peerview-remove-files
+```
+
+If the service's unit sets `PEERVIEW_CONFIG`, put the same `PEERVIEW_CONFIG=/path/to/peerview.toml` on a line of its own above the schedule line. Read what it did with `journalctl -t peerview-remove-files`. It prints how many works had their authors told, how many videos were removed and how much room that freed, and exits with 1 when something needs a person (mail down).
+
+To keep one work's video longer, when an organizer asks:
+
+```bash
+sudo -u peerview -H /opt/peerview/app/.venv/bin/python -m peerview.remove_files \
+  --keep https://review.example.org/submissions/WORK --until 2027-03-01
+```
+
+The **Privacy** page states the rule in the site's own numbers; restart the service after changing them, so the page and the command agree. Backups hold a removed video until they are replaced.
 
 **The MCP service** (`/mcp`, ADR 0023) needs no account, so strangers can call it. The application allows 20 prepared requests per client address every 10 minutes in each worker; for a limit across workers, add one in nginx:
 

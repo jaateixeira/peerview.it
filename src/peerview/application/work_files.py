@@ -84,6 +84,15 @@ class WorkFiles:
         )
         return kind.with_file(artifact, kept)
 
+    def gone(self, artifact: Artifact) -> bool:
+        """Whether this work is of a kind that keeps its file and the file is no longer
+        here: removed when its review was over (ADR 0038), or lost."""
+        try:
+            kind = self._artifacts.get(artifact.type_key)
+        except UnknownArtifactType:
+            return False
+        return isinstance(kind, KeepsFile) and self.served(artifact) is None
+
     def served(self, artifact: Artifact) -> ServedFile | None:
         """The kept file of a work; None for work that lives in the database."""
         if self._files is None:

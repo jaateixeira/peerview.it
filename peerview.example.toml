@@ -17,6 +17,11 @@ url = "postgresql+psycopg://peerview:password@localhost/peerview"
 # application's code that the service's user can write, and back it up with the database.
 [storage]
 files_dir = "/var/lib/peerview/files"
+# When `python -m peerview.remove_files` (run daily by cron) removes video files (ADR 0038).
+# Nothing is removed until one of the two day counts is set.
+# remove_reviewed_after_days = 30     # days after a video's review is over
+# remove_unreviewed_after_days = 60   # days after it was handed in, if never sent to review
+# notice_days = 3                     # its authors are emailed this many days before
 
 [cache]
 # Valkey keeps the signed-in user close at hand. Without it an in-process cache is used,

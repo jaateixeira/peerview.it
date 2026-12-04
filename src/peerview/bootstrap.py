@@ -38,7 +38,7 @@ from peerview.adapters.persistence.sql import (
 from peerview.adapters.persistence.sql_ai_reviews import SqlAiReviewRepository
 from peerview.adapters.persistence.sql_calls import SqlCallRepository
 from peerview.adapters.persistence.sql_credits import SqlCreditRepository
-from peerview.adapters.persistence.sql_files import SqlFileLedger
+from peerview.adapters.persistence.sql_files import SqlFileLedger, SqlRemovalRepository
 from peerview.adapters.persistence.sql_prepared import SqlPreparedRequestRepository
 from peerview.adapters.persistence.sql_reviews import SqlReviewRepository
 from peerview.adapters.persistence.sql_rounds import SqlRoundRepository
@@ -59,6 +59,7 @@ from peerview.application.calls import CallsService
 from peerview.application.credits import CreditsService
 from peerview.application.criteria import CriterionRegistry
 from peerview.application.feedback import FeedbackService
+from peerview.application.file_removal import FileRemovalService
 from peerview.application.invitations import InvitationsService
 from peerview.application.organize import OrganizeService
 from peerview.application.ports import FileStore, Mailer
@@ -91,6 +92,26 @@ def build_file_store(settings: Settings, engine: Engine) -> FileStore | None:
         return None
     return DiskFileStore(
         folder, SqlFileLedger(engine), lambda: uuid.uuid4().hex, lambda: datetime.now(UTC)
+    )
+
+
+def build_file_removal(settings: Settings) -> FileRemovalService:
+    """The job that removes videos when their review is over (ADR 0038), wired to the same
+    database, folder and mail server as the site. Run by `python -m peerview.remove_files`."""
+    engine = make_engine(settings.database_url)
+    return FileRemovalService(
+        SqlCallRepository(engine),
+        SqlRoundRepository(engine),
+        SqlReviewRepository(engine),
+        SqlTenancyRepository(engine),
+        SqlUserRepository(engine),
+        ArtifactRegistry(discover_artifact_types()),
+        build_file_store(settings, engine),
+        SqlRemovalRepository(engine),
+        build_mailer(settings),
+        settings.base_url,
+        lambda: datetime.now(UTC),
+        settings.removal_rule,
     )
 
 

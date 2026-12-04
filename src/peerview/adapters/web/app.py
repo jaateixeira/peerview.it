@@ -134,6 +134,8 @@ def build_app(
     templates.env.filters["usd"] = usd
     templates.env.filters["euros"] = euros
     templates.env.globals["seller"] = Seller.from_settings(settings)  # ADR 0026
+    # When this site removes videos (ADR 0038): the privacy page says it, in its own numbers
+    templates.env.globals["removal"] = settings.removal_rule
     local_time.install(templates.env)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     codec = SessionCodec(settings.secret_key)
@@ -214,7 +216,11 @@ def build_app(
             invitations=invitations, kit=kit, auth=auth, verification=verification, codec=codec
         )
     )
-    app.include_router(build_reviews_router(reviews=reviews, kit=kit, kept_file=calls.kept_file))
+    app.include_router(
+        build_reviews_router(
+            reviews=reviews, kit=kit, kept_file=calls.kept_file, file_gone=calls.file_gone
+        )
+    )
     if feedback is not None:
         app.include_router(build_feedback_router(feedback=feedback, kit=kit))
     app.include_router(

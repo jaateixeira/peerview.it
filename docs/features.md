@@ -56,6 +56,7 @@ Every kind also takes comments about the whole work. An author can hand in a new
 | When reviewers voted: every vote, the total and the average. | [0036](adr/0036-statement-and-vote.md) |
 | Choose, in Request a review, whether reviewers see your name. | [0029](adr/0029-authors-choose-anonymity.md) |
 | Decide whether reviewers may download your video. | [0037](adr/0037-video-review.md) |
+| An email at least three days before a video is removed from the server, with a link to download it. The work, its reviews and its comments stay. | [0038](adr/0038-removing-videos.md) |
 
 ## 6. Organizer
 
@@ -103,6 +104,7 @@ Each round sets, in each direction, who sees whom: open, reviewers hidden (the d
 | Debian and PostgreSQL in production; SQLite for development. Self-hosting is for experts and unsupported. | [0005](adr/0005-hosted-first-debian-only.md) |
 | Valkey as a shared cache for several workers; a start summary that never shows a secret. | [0012](adr/0012-valkey-cache-loguru-rich.md) |
 | Videos kept as files in `[storage] files_dir`, named by the SHA-256 of their bytes; everything else in the database. | [0037](adr/0037-video-review.md) |
+| A daily command, `python -m peerview.remove_files`, removes video files some days after their review is over, by the rule in `[storage]`, after emailing the authors. `--dry-run` shows what it would do; `--keep` keeps one work's video longer. Off until the rule is set. | [0038](adr/0038-removing-videos.md) |
 
 ## 11. Not built yet
 
@@ -114,5 +116,5 @@ Each round sets, in each direction, who sees whom: open, reviewers hidden (the d
 | Launch from Moodle with grades returned, LTI 1.3 (M9). | [PLAN.md](PLAN.md) |
 | Code from a public git repository, and the changes between two versions. | [ADR 0035](adr/0035-code-review.md) |
 | Converting `.avi` and other videos, videos over 95 MB, AI reviews of video. | [ADR 0037](adr/0037-video-review.md) |
-| Removing old videos from the server, and paying to keep them longer. | [ADR 0037](adr/0037-video-review.md) |
+| Paying to keep a video on the server longer (today an organizer asks, and the site's operator keeps it). | [ADR 0038](adr/0038-removing-videos.md) |
 | Export or deletion of a person's own data. | [User manual, section 10](manuals/user-manual.md) |

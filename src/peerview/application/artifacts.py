@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import date
 from typing import BinaryIO, Literal, Protocol, runtime_checkable
 
 from peerview.application.web_pages import PageChecker, PageReader
@@ -116,6 +117,11 @@ class KeepsFile(Protocol):
 
     def offers_download(self, artifact: Artifact) -> bool:
         """Whether the author lets reviewers download the file."""
+        ...
+
+    def without_file(self, artifact: Artifact, removed_on: date) -> Artifact:
+        """The work once its file has left the server (ADR 0038): it names no file and
+        says when the file was removed. What comments are pinned to must stay."""
         ...
 
 

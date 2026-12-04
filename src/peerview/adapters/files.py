@@ -39,6 +39,14 @@ class FileLedger(Protocol):
         """Bytes of the files this person keeps."""
         ...
 
+    def forget(self, owner: UserId, key: str) -> None:
+        """`owner` no longer keeps this file."""
+        ...
+
+    def keepers(self, key: str) -> int:
+        """How many people keep this file."""
+        ...
+
 
 class DiskFileStore:
     def __init__(
@@ -88,3 +96,21 @@ class DiskFileStore:
 
     def kept_by(self, owner: UserId) -> int:
         return self._ledger.kept_by(owner)
+
+    def release(self, owner: UserId, key: str) -> int:
+        """The ledger first, then the disk: a file nobody keeps may be left behind by a
+        crash, but a file someone keeps is never deleted."""
+        if not _KEY.fullmatch(key):
+            return 0
+        self._ledger.forget(owner, key)
+        if self._ledger.keepers(key):
+            return 0
+        place = self._place(key)
+        try:
+            size = place.stat().st_size
+            place.unlink()
+        except FileNotFoundError:
+            return 0
+        with contextlib.suppress(OSError):
+            place.parent.rmdir()  # the folder of its first two letters, if now empty
+        return size

@@ -101,6 +101,18 @@ class InMemoryCallRepository:
         existing.append(revision)
         return revision
 
+    def revisions_of_kinds(self, type_keys: Sequence[str]) -> list[Revision]:
+        found = [
+            r for kept in self._revisions.values() for r in kept if r.artifact.type_key in type_keys
+        ]
+        return sorted(found, key=lambda r: (r.created_at, r.submission_id, r.number))
+
+    def forget_file(self, submission_id: SubmissionId, number: int, artifact: Artifact) -> None:
+        kept = self._revisions.get(submission_id, [])
+        for at, revision in enumerate(kept):
+            if revision.number == number:
+                kept[at] = replace(revision, artifact=artifact)
+
     def revision_infos(self, submission_id: SubmissionId) -> list[RevisionInfo]:
         return [
             RevisionInfo(

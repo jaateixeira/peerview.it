@@ -23,6 +23,7 @@ from peerview.domain.calls import (
 from peerview.domain.identity import Email, IdentityKey, User, UserId
 from peerview.domain.invitations import Invitation
 from peerview.domain.party import Party
+from peerview.domain.removal import RemovalRecord
 from peerview.domain.reviews import Annotation, AnnotationId, Review, ReviewEdit, ReviewId
 from peerview.domain.rounds import ReviewRound, ReviewTask, RoundId, TaskId
 from peerview.domain.rubrics import Criterion, CriterionId, Rubric, RubricId
@@ -262,6 +263,15 @@ class CallRepository(Protocol):
 
     def get_revision(self, submission_id: SubmissionId, number: int) -> Revision | None: ...
 
+    def revisions_of_kinds(self, type_keys: Sequence[str]) -> list[Revision]:
+        """Every revision whose work is of one of these kinds, oldest first (ADR 0038)."""
+        ...
+
+    def forget_file(self, submission_id: SubmissionId, number: int, artifact: Artifact) -> None:
+        """Replace a revision's note about its kept file once the file is removed (ADR
+        0038). The one edit a revision ever gets; never used for work kept in the database."""
+        ...
+
     def add_share_link(self, link: ShareLink) -> None: ...
 
     def get_share_link(self, link_id: str) -> ShareLink | None: ...
@@ -296,6 +306,26 @@ class FileStore(Protocol):
 
     def kept_by(self, owner: UserId) -> int:
         """Bytes of the files this person keeps."""
+        ...
+
+    def release(self, owner: UserId, key: str) -> int:
+        """`owner` no longer keeps this file (ADR 0038): it stops counting for them, and
+        it leaves the disk once nobody keeps it. Returns the bytes that left the disk."""
+        ...
+
+
+class RemovalRepository(Protocol):
+    """What the removal job remembers about each work (ADR 0038). Rows carry org_id."""
+
+    def get(self, submission_id: SubmissionId) -> RemovalRecord | None: ...
+
+    def save(self, record: RemovalRecord) -> None:
+        """Add the record, or replace the one this work has."""
+        ...
+
+    def claim_notice(self, record: RemovalRecord) -> bool:
+        """Note that the work's authors are being told (`notified_at`, `remove_on`), unless
+        someone already noted it. False: another run of the job got there first."""
         ...
 
 

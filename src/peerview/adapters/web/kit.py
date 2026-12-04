@@ -188,6 +188,11 @@ class WebKit:
         )
 
     @staticmethod
+    def gone() -> Response:
+        """A kept file that has left the server (ADR 0038): never its note in its place."""
+        return HTMLResponse("This file is no longer on peerview.it.", 410)
+
+    @staticmethod
     def work_name(media_type: str) -> str:
         """The name a reviewer's download gets: `work`, with the ending of its kind of file."""
         ending = mimetypes.guess_extension(media_type.split(";")[0].strip()) or ""
