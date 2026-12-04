@@ -24,6 +24,7 @@ def test_no_file_means_environment_only_with_safe_defaults():
     # videos stay until the file says otherwise, and people get three days (ADR 0038)
     assert s.removal_rule == RemovalRule() and not s.removal_rule.active
     assert s.removal_rule.notice_days == 3
+    assert not s.keep_price.selling  # keeping a video longer is not sold until a price is set
     with pytest.raises(ConfigError, match="notice_days must be at least 1"):
         load_settings({"PEERVIEW_NOTICE_DAYS": "0"}, search=[])
     assert load_settings({"PEERVIEW_FILES_DIR": "/srv/films"}, search=[]).files_dir == "/srv/films"
@@ -42,6 +43,7 @@ def test_the_file_sets_everything(tmp_path: Path):
         remove_reviewed_after_days = 30
         remove_unreviewed_after_days = 60
         notice_days = 5
+        keep_cents_per_10mb = 10
 
         [database]
         url = "postgresql+psycopg://u:p@db/peerview"
@@ -69,6 +71,7 @@ def test_the_file_sets_everything(tmp_path: Path):
     assert s.database_url.startswith("postgresql+psycopg://")
     assert s.files_dir == "/var/lib/peerview/files"
     assert s.removal_rule == RemovalRule(reviewed_days=30, unreviewed_days=60, notice_days=5)
+    assert s.keep_price.cents_per_10mb == 10 and s.keep_price.cents(95_000_000) == 100
     assert (s.smtp_host, s.smtp_port, s.smtp_security) == ("smtp.example", 465, "ssl")
     assert s.mail_from == "peerview.it <no-reply@peereview.example>"
     assert (s.google_client_id, s.google_client_secret) == ("gid", "gsecret")

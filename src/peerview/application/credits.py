@@ -132,5 +132,21 @@ class CreditsService:
         """The review failed: give everything back."""
         self.settle(user_id, review_id, 0)
 
+    # -- other things credit pays for -------------------------------------------------------
+
+    def spend(self, user_id: UserId, kind: CreditKind, reference: str, cents: int) -> bool:
+        """Take `cents` for something bought with credit (keeping a video, ADR 0039). The
+        reference counts once for its kind: False if it was paid before, and nothing more is
+        taken. Raises NotEnoughCredit, with nothing taken."""
+        if cents <= 0:
+            raise ValueError("the price must be positive")
+        with self._lock:
+            if self._repo.find(kind, reference) is not None:
+                return False
+            have = self._repo.balance(user_id)
+            if have < cents:
+                raise NotEnoughCredit(have, cents)
+            return self._repo.add(self._entry(user_id, -cents, kind, reference))
+
     def _entry(self, user_id: UserId, cents: int, kind: CreditKind, reference: str) -> CreditEntry:
         return CreditEntry(CreditEntryId(self._ids()), user_id, cents, kind, reference, self._now())

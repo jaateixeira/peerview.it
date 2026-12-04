@@ -22,6 +22,9 @@ files_dir = "/var/lib/peerview/files"
 # remove_reviewed_after_days = 30     # days after a video's review is over
 # remove_unreviewed_after_days = 60   # days after it was handed in, if never sent to review
 # notice_days = 3                     # its authors are emailed this many days before
+# What an organizer pays, from credit, to keep a video 30 more days (ADR 0039): whole euro
+# cents for every started 10 MB. Needs the rule above and [paddle]. 0 or absent: not sold.
+# keep_cents_per_10mb = 10
 
 [cache]
 # Valkey keeps the signed-in user close at hand. Without it an in-process cache is used,

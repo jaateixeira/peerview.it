@@ -18,7 +18,7 @@ from loguru import logger
 
 from peerview.adapters.logs import LEVELS
 from peerview.domain.policy import DEFAULT_POLICY, VerificationPolicy, parse_actions
-from peerview.domain.removal import InvalidRemovalRule, RemovalRule
+from peerview.domain.removal import InvalidRemovalRule, KeepPrice, RemovalRule
 
 # The product's old name, Previewit, is still read until the end of 2027 (ADR 0027): settings
 # named PREVIEWIT_* and the old config file paths, each with a warning.
@@ -46,6 +46,8 @@ class Settings:
     # When the daily job removes kept files (ADR 0038). Removes nothing until a day count
     # is set: `python -m peerview.remove_files` reads this rule.
     removal_rule: RemovalRule = field(default=RemovalRule())
+    # What an organizer pays, from credit, to keep a video 30 more days (ADR 0039); 0: not sold
+    keep_price: KeepPrice = field(default=KeepPrice())
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_user: str | None = None
@@ -128,6 +130,7 @@ class Settings:
             database_url=env.get("PEERVIEW_DATABASE_URL", cls.database_url),
             files_dir=_get(env, "FILES_DIR") or cls.files_dir,
             removal_rule=_removal_rule(env),
+            keep_price=_keep_price(env),
             smtp_host=_get(env, "SMTP_HOST"),
             smtp_port=int(_get(env, "SMTP_PORT") or cls.smtp_port),
             smtp_user=_get(env, "SMTP_USER"),
@@ -197,6 +200,13 @@ def _removal_rule(env: Mapping[str, str]) -> RemovalRule:
             unreviewed_days=_number(env, "REMOVE_UNREVIEWED_AFTER_DAYS", 0),
             notice_days=_number(env, "NOTICE_DAYS", 3),
         )
+    except InvalidRemovalRule as problem:
+        raise ConfigError(f"[storage]: {problem}") from None
+
+
+def _keep_price(env: Mapping[str, str]) -> KeepPrice:
+    try:
+        return KeepPrice(_number(env, "KEEP_CENTS_PER_10MB", 0))
     except InvalidRemovalRule as problem:
         raise ConfigError(f"[storage]: {problem}") from None
 
@@ -318,6 +328,7 @@ _KEYS: dict[tuple[str, str], str] = {
     ("storage", "remove_reviewed_after_days"): "REMOVE_REVIEWED_AFTER_DAYS",
     ("storage", "remove_unreviewed_after_days"): "REMOVE_UNREVIEWED_AFTER_DAYS",
     ("storage", "notice_days"): "NOTICE_DAYS",
+    ("storage", "keep_cents_per_10mb"): "KEEP_CENTS_PER_10MB",
     ("mail", "smtp_host"): "SMTP_HOST",
     ("mail", "smtp_port"): "SMTP_PORT",
     ("mail", "smtp_user"): "SMTP_USER",
@@ -395,6 +406,7 @@ _INT_KEYS = {
     "REMOVE_REVIEWED_AFTER_DAYS",
     "REMOVE_UNREVIEWED_AFTER_DAYS",
     "NOTICE_DAYS",
+    "KEEP_CENTS_PER_10MB",
 }
 _BOOL_KEYS = {"AI_ENABLED"}
 

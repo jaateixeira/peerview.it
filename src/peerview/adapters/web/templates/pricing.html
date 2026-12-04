@@ -3,14 +3,15 @@
 <section class="stack legal pricing">
   <h1>Pricing</h1>
   <p class="lead">Peer review on peerview.it is free. You pay only if you want AI models to review
-    your work and do not bring a key of your own.</p>
+    your work and do not bring a key of your own{% if sells_keeping %}, or to keep a video here after
+    its review is over{% endif %}.</p>
 
   <div class="plans">
     <div class="card plan">
       <h2>Peer review</h2>
       <p class="price">Free</p>
       <ul>
-        <li>Request reviews of a PDF, a text or a web page, in a few minutes</li>
+        <li>Request reviews of a PDF, a text, code, a video or a web page, in a few minutes</li>
         <li>Invite reviewers by link: they never need to pay, or even to sign up</li>
         <li>Review spaces, calls for authors, review rounds and rubrics for organizers</li>
         <li>Anonymous reviews when you want them</li>
@@ -25,6 +26,17 @@
         <li><strong>Your own key</strong> for Anthropic, OpenAI, Google, Mistral, xAI, DeepSeek or
           Hugging Face: peerview.it charges nothing; the model's service bills you directly</li>
         <li><strong>Credit</strong>: buy a pack once and pay for each AI review from it, with no key</li>
+      </ul>
+    </div>
+    {% endif %}
+    {% if sells_keeping %}
+    <div class="card plan" id="keeping">
+      <h2>Keeping a video</h2>
+      <p class="price">Free while it is reviewed</p>
+      <ul>
+        <li>A video stays free until its review is over{% if removal.reviewed_days %}, and {{ removal.reviewed_days }} day{{ '' if removal.reviewed_days == 1 else 's' }} after{% endif %}. Its authors get an email {{ removal.notice_days }} day{{ '' if removal.notice_days == 1 else 's' }} before it is removed, with a link to download it</li>
+        <li><strong>To keep it longer:</strong> {{ keep_price.cents_per_10mb|euros }} for every started 10 MB, for 30 days at a time, from credit. A full 95 MB video costs {{ keep_price.cents(95000000)|euros }}</li>
+        <li>Only an organizer of the review space can pay. Authors in a class and reviewers never pay</li>
       </ul>
     </div>
     {% endif %}
