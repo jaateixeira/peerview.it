@@ -1,10 +1,10 @@
 # User manual
 
-**Status:** describes version 0.1 as planned. Today (M0) only the landing page exists; each section names the milestone that delivers it. Screens and labels may change.
+**Status (4 December 2026):** describes peerview.it as it is built, and version 0.1 as planned where a part is not built yet. [What peerview.it does today](../features.md) lists what works now and what is still planned. A step marked M6 step 2, M7, M8 or M9, or "planned", is not built yet. Screens and labels may change.
 
 ## 1. What peerview.it does
 
-People review each other's work. Reviewers comment directly on a text or PDF, or on a public web page, and score it against criteria. Individuals and groups can be on either side. An organizer sets the rules; peerview.it handles who reviews whom, deadlines and anonymity.
+People review each other's work. Reviewers comment directly on a text, a PDF, code or a video, or on a public web page, and score it against criteria. Individuals and groups can be on either side. An organizer sets the rules; peerview.it handles who reviews whom, deadlines and anonymity.
 
 ## 2. Words
 
@@ -59,7 +59,7 @@ Organizing a peer review of work that other people will submit? Follow **Start h
 
 Under **Run a review for a group** on the home page, press **Organize a review** (ADR 0034). You sign up or log in first. One page asks:
 
-1. **What you ask for.** A title the authors will see, instructions if you like, the kind of work (text, PDF, web page or code), whether every review ends with a statement and a vote (ADR 0036), and, if you want one, the time the call closes.
+1. **What you ask for.** A title the authors will see, instructions if you like, the kind of work (text, PDF, web page, code or video), whether every review ends with a statement and a vote (ADR 0036), and, if you want one, the time the call closes.
 2. **Who may submit.** *Only people with my link* gives a link with a token, which you can withdraw and replace. *Anyone who has the address* gives a plain address that is easy to post. Neither is listed anywhere.
 3. **Who it is for,** the first time only: any group, or a class at a school. This sets the words on your pages.
 
@@ -96,7 +96,7 @@ Use the hosted site. Sign-up asks for the minimum. Students and reviewers never 
 ## 5. Organizer
 
 1. **Create a space** and invite members by link. Tick the roles the link gives: organizer, author, reviewer (a participant is usually author and reviewer). Change a member's roles later on the space page. Form groups if groups submit or review. (M1)
-2. **Call for authors:** title, instructions, accepted type (text, PDF, web page or code), deadline, and who may submit: public or protected. Publish, copy the link and send it. For a protected call, create a link with a token for each group you invite; you can revoke it and send a new one. Anyone who opens the link and verifies their email becomes an author in the space, so give a large public call a space of its own. (M2, MA)
+2. **Call for authors:** title, instructions, accepted type (text, PDF, web page, code or video), deadline, and who may submit: public or protected. Publish, copy the link and send it. For a protected call, create a link with a token for each group you invite; you can revoke it and send a new one. Anyone who opens the link and verifies their email becomes an author in the space, so give a large public call a space of its own. (M2, MA)
 3. **Build a rubric:** criteria with a scale (numeric, levels with descriptions, yes/no, free text) and optional weights. Rubrics are reusable. (M3)
 4. **Configure the round:** opening and closing time, anonymity, reviews per submission, allocation (random, round-robin or manual), and when authors see the reviews (**Authors see the reviews**). (M4, ADR 0028) If you pay reviewers, give the **Fee per review** in euros and the **Payment terms**; reviewers see them before they start. You pay them yourself: peerview.it does not handle the money. (ADR 0030)
 5. **Allocate.** peerview.it never allocates a party its own work or its own group's work, and balances the load. Adjust by hand if needed. Reviewers you added by hand or invited stay when you allocate, and count toward each work's number of reviews, so you can invite outside reviewers before or after allocating. (M4, ADR 0031)
@@ -110,7 +110,7 @@ In Moodle, paste the space or call link into the course. Launch from Moodle with
 
 ## 6. Author (M2, M6)
 
-1. Open the call link you were sent (public or protected), verify your email, press **Join and submit**, and submit your text, PDF, code (a source file, or a zip or tar of them) or the address of your web page. In a group, one member submits for all.
+1. Open the call link you were sent (public or protected), verify your email, press **Join and submit**, and submit your text, PDF, code (a source file, or a zip or tar of them), video (MP4 or WebM, up to 95 MB) or the address of your web page. In a group, one member submits for all.
 2. When feedback is released, peerview.it emails you. Open **Feedback received** on the space page (or **Reviews received** on your work) to read each review: the answers per criterion and the comments with the passage they are about. For a PDF, each comment says its page; press **Show the comments on the pages** to see them numbered on your PDF (ADR 0032). When reviewers voted, the round shows every vote, their total and their average above the reviews (ADR 0036). For code, each comment says its file and lines and quotes them; press **Show the comments in the code** to read them under their lines (ADR 0035). For a video, each comment says its moment (*1:23*) or its stretch (*1:23 to 1:40*); press **Show the comments on the video** to see them as numbered marks on a line under the video, and press a mark to go there (ADR 0037). Reviewers appear as "Reviewer A", "Reviewer B" unless the round shows their names. Drafts never reach you. (ADR 0028)
 3. Write a response to each review. If there is another round, submit a revision. (M6 step 2)
 
@@ -154,6 +154,7 @@ Each round has a policy with independent directions.
 | | Free | Above the limit |
 |---|---|---|
 | Storage | Under 50 MB | The organizer pays |
+| Video | 95 MB a video and 500 MB a person, during the pilot | Not possible yet |
 | Shares | Up to 100 per user | The organizer pays |
 | AI reviews by peerview.it's own models | 10 a day | Use your own key |
 | AI reviews by other models | With your own key, paid to the model's service | From your credit |
