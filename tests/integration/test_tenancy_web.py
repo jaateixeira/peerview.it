@@ -31,8 +31,8 @@ def post(
 class Course:
     """A teacher with an organization and a course, plus a joined student."""
 
-    def __init__(self, policy: VerificationPolicy = DEFAULT_POLICY) -> None:
-        self.h: Harness = make_harness(policy=policy)
+    def __init__(self, policy: VerificationPolicy = DEFAULT_POLICY, **site) -> None:
+        self.h: Harness = make_harness(policy=policy, **site)
         self.teacher = self.h.client
         signup(self.teacher, "tina@x.fi", "Tina Teacher")
         r = post(self.teacher, "/orgs", {"name": "Jyväskylä School", "preset": "education"})

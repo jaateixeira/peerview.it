@@ -61,6 +61,7 @@ from peerview.application.criteria import CriterionRegistry
 from peerview.application.feedback import FeedbackService
 from peerview.application.file_removal import FileRemovalService
 from peerview.application.invitations import InvitationsService
+from peerview.application.keeping import KeepingService
 from peerview.application.organize import OrganizeService
 from peerview.application.ports import FileStore, Mailer
 from peerview.application.prepared_requests import PreparedRequestsService
@@ -112,6 +113,7 @@ def build_file_removal(settings: Settings) -> FileRemovalService:
         settings.base_url,
         lambda: datetime.now(UTC),
         settings.removal_rule,
+        keep_price=settings.keep_price,
     )
 
 
@@ -333,7 +335,21 @@ def create_app() -> FastAPI:
         ai=ai,
         credits=credits,
         feedback=feedback,
-    )
+        # The day a video leaves the server, on its work's page, and paying to move it
+        # (ADR 0039). The removing itself is the daily command's work, not the site's.
+        keeping=KeepingService(
+            FileRemovalService(
+                call_repo, round_repo, review_repo, tenancy_repo, users, artifacts, file_store,
+                SqlRemovalRepository(engine), mailer, settings.base_url,
+                lambda: datetime.now(UTC), settings.removal_rule,
+                keep_price=settings.keep_price,
+            ),
+            calls,
+            credits,
+            settings.keep_price,
+            lambda: datetime.now(UTC),
+        ),
+    )  # fmt: skip
 
 
 def build_ai_catalogue(settings: Settings) -> tuple[dict[str, Service], ModelCatalog]:

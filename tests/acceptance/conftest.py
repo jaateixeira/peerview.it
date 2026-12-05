@@ -124,6 +124,11 @@ def base_url():
         "PEERVIEW_PADDLE_CLIENT_TOKEN": "test_acceptance",
         # Videos are kept as files (ADR 0037): in a folder of this run alone
         "PEERVIEW_FILES_DIR": tempfile.mkdtemp(prefix="peerview-acceptance-files-"),
+        # The site removes videos after their review and sells keeping them (ADR 0038, 0039).
+        # Nothing here removes anything: that is the daily command's work.
+        "PEERVIEW_REMOVE_REVIEWED_AFTER_DAYS": "30",
+        "PEERVIEW_REMOVE_UNREVIEWED_AFTER_DAYS": "60",
+        "PEERVIEW_KEEP_CENTS_PER_10MB": "10",
         "PEERVIEW_PADDLE_WEBHOOK_SECRET": PADDLE_SECRET,
         "PEERVIEW_PADDLE_PACKS": "pri_5:5,pri_10:10,pri_25:25",
         "PEERVIEW_SELLER_LEGAL_NAME": "Sam Seller",

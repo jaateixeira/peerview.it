@@ -95,6 +95,7 @@ files_dir = "/var/lib/peerview/files"   # videos are kept here, not in the datab
 # remove_reviewed_after_days = 30       # a video goes 30 days after its review is over (ADR 0038)
 # remove_unreviewed_after_days = 60     # one never sent to review goes 60 days after it was handed in
 # notice_days = 3                       # its authors are emailed this many days before
+# keep_cents_per_10mb = 10              # an organizer keeps a video 30 more days for this, from credit (ADR 0039)
 
 [mail]
 smtp_host = "smtp.example.org"
@@ -225,6 +226,8 @@ sudo -u peerview -H /opt/peerview/app/.venv/bin/python -m peerview.remove_files 
 ```
 
 The **Privacy** page states the rule in the site's own numbers; restart the service after changing them, so the page and the command agree. Backups hold a removed video until they are replaced.
+
+**Selling more time (ADR 0039).** Set `keep_cents_per_10mb` in `[storage]` (whole euro cents for every started 10 MB, for 30 days; 0 or absent: not sold) and the work's page offers an organizer **Keep 30 more days**, paid from their credit. It needs the removal rule above and credit (section 8b); without a price the page tells organizers to write to you, and you use `--keep`. The price shows on the **Pricing** page and the **Terms** mention it, so restart the service after changing it. The author and the organizers see the day a video leaves on its work's page as soon as the rule gives it one, whether or not you sell more time. What was paid is in `credit_entries` with the kind `keep`; its reference is the work and the day paid for.
 
 **The MCP service** (`/mcp`, ADR 0023) needs no account, so strangers can call it. The application allows 20 prepared requests per client address every 10 minutes in each worker; for a limit across workers, add one in nginx:
 

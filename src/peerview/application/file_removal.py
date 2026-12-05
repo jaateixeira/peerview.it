@@ -29,10 +29,18 @@ from peerview.application.ports import (
 )
 from peerview.application.tenancy import NotFound
 from peerview.domain.calls import Revision, Submission, SubmissionId
+from peerview.domain.credits import euros
 from peerview.domain.identity import UserId
 from peerview.domain.invitations import Invitation
 from peerview.domain.party import Party, UserParty
-from peerview.domain.removal import RemovalRecord, RemovalRule, RoundStanding, review_over_at
+from peerview.domain.removal import (
+    KEEP_DAYS,
+    KeepPrice,
+    RemovalRecord,
+    RemovalRule,
+    RoundStanding,
+    review_over_at,
+)
 from peerview.domain.reviews import Review
 from peerview.domain.rounds import ReviewTask, RoundId
 from peerview.domain.tenancy import GroupId
@@ -57,6 +65,21 @@ class RemovalReport:
     # due, but no author has a confirmed address: nothing goes while nobody can be told
     untold: list[SubmissionId] = field(default_factory=list[SubmissionId])
     problems: list[str] = field(default_factory=list[str])
+
+
+@dataclass(frozen=True)
+class WorkStanding:
+    """Where one work's kept files stand (ADR 0039): how much they weigh and when they go."""
+
+    submission: Submission
+    size: int  # bytes of the files the work still has; a file two revisions share counts once
+    revisions: tuple[int, ...]  # the revisions that still have their file
+    due: datetime | None  # the day the rule lets them go; None while they stay
+    promised: datetime | None  # the day an email to the authors promised, if one was sent
+
+    @property
+    def stays_until(self) -> datetime | None:
+        return self.promised or self.due
 
 
 @dataclass(frozen=True)
@@ -89,6 +112,7 @@ class FileRemovalService:
         base_url: str,
         now: Callable[[], datetime],
         rule: RemovalRule,
+        keep_price: KeepPrice | None = None,
     ) -> None:
         self._calls = calls
         self._rounds = rounds
@@ -102,6 +126,8 @@ class FileRemovalService:
         self._base_url = base_url
         self._now = now
         self._rule = rule
+        # What an organizer pays to keep a work longer, if this site sells it (ADR 0039)
+        self._keep_price = keep_price if keep_price and keep_price.selling else None
 
     # -- asked by the site's operator ---------------------------------------------------------
 
@@ -115,6 +141,28 @@ class FileRemovalService:
         record = replace(old, keep_until=until, notified_at=None, remove_on=None)
         self._records.save(record)
         return record
+
+    def standing(self, submission_id: SubmissionId) -> WorkStanding | None:
+        """Where this work's kept files stand; None if it has none on this site."""
+        if self._files is None:
+            return None
+        submission = self._calls.get_submission(submission_id)
+        kept = self._works(submission_id).get(submission_id)
+        if submission is None or not kept:
+            return None
+        record = self._records.get(submission_id)
+        due = self._due(submission, kept, record, self._now(), {})
+        told = record is not None and record.notified_at is not None
+        promised = record.remove_on if record and told else None
+        if due is None or (promised is not None and due.on > promised):
+            promised = None  # the job will withdraw that notice on its next run
+        return WorkStanding(
+            submission,
+            sum({k.file.key: k.file.size for k in kept}.values()),
+            tuple(k.revision.number for k in kept),
+            due.on if due else None,
+            promised,
+        )
 
     # -- the daily run ------------------------------------------------------------------------
 
@@ -155,13 +203,13 @@ class FileRemovalService:
 
     # -- helpers ------------------------------------------------------------------------------
 
-    def _works(self) -> dict[SubmissionId, list[_Kept]]:
-        """Every work that still names a kept file, with those revisions."""
+    def _works(self, only: SubmissionId | None = None) -> dict[SubmissionId, list[_Kept]]:
+        """Every work that still names a kept file, with those revisions; or only one work."""
         kinds: Mapping[str, KeepsFile] = {
             kind.key: kind for kind in self._artifacts.all() if isinstance(kind, KeepsFile)
         }
         works: dict[SubmissionId, list[_Kept]] = defaultdict(list)
-        for revision in self._calls.revisions_of_kinds(list(kinds)):
+        for revision in self._calls.revisions_of_kinds(list(kinds), only):
             kind = kinds[revision.artifact.type_key]
             file = kind.file_of(revision.artifact)
             if file is not None:
@@ -294,9 +342,23 @@ class FileRemovalService:
             f"If you want to keep the video, download it before then. You have at least "
             f"{days} day{'' if days == 1 else 's'}:\n"
             f"{links}\n\n"
-            "Should it stay on peerview.it longer? Then an organizer of the review space can "
-            f"ask us, before that day:\n{self._base_url}/contact\n\n"
+            f"{self._longer(kept)}\n\n"
             "You received this because you are an author of this work on peerview.it.\n"
+        )
+
+    def _longer(self, kept: list[_Kept]) -> str:
+        """How the video can stay longer: by paying, where this site sells that (ADR 0039),
+        or by asking. Only an organizer can; an author is never asked to pay."""
+        if self._keep_price is None:
+            return (
+                "Should it stay on peerview.it longer? Then an organizer of the review space "
+                f"can ask us, before that day:\n{self._base_url}/contact"
+            )
+        size = sum({k.file.key: k.file.size for k in kept}.values())
+        return (
+            "Should it stay on peerview.it longer? Then an organizer of the review space can "
+            f"keep it for {KEEP_DAYS} more days, for {euros(self._keep_price.cents(size))} "
+            "from their credit, on the work's page (the first link above), before that day."
         )
 
     def _remove(

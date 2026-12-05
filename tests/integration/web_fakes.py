@@ -48,6 +48,7 @@ from peerview.application.criteria import CriterionRegistry
 from peerview.application.feedback import FeedbackService
 from peerview.application.file_removal import FileRemovalService
 from peerview.application.invitations import InvitationsService
+from peerview.application.keeping import KeepingService
 from peerview.application.organize import OrganizeService
 from peerview.application.ports import MailError
 from peerview.application.prepared_requests import PreparedRequestsService
@@ -61,7 +62,7 @@ from peerview.application.work_files import WorkFiles
 from peerview.domain.credits import CreditPack
 from peerview.domain.identity import Email, ExternalClaims, Provider, UserId
 from peerview.domain.policy import DEFAULT_POLICY, VerificationPolicy
-from peerview.domain.removal import RemovalRule
+from peerview.domain.removal import KeepPrice, RemovalRule
 from peerview.plugins.allocation import ManualStrategy, RandomStrategy, RoundRobinStrategy
 from peerview.plugins.code import CodeArtifact
 from peerview.plugins.criteria import (
@@ -183,6 +184,7 @@ def make_harness(
     aliases: tuple[str, ...] = (),
     with_ai: bool = True,
     removal_rule: RemovalRule | None = None,
+    keep_price: KeepPrice | None = None,
 ) -> Harness:
     ids = count(1)
     prepared_repo = InMemoryPreparedRequestRepository()
@@ -291,15 +293,20 @@ def make_harness(
         secret_key="test-secret", base_url=base_url, verification_policy=policy, aliases=aliases,
         paddle_client_token="test_client_token", paddle_webhook_secret=PADDLE_SECRET,
         paddle_packs=(("pri_5", 5), ("pri_10", 10)),
-        removal_rule=removal_rule or RemovalRule(), **SELLER,  # type: ignore[arg-type]
+        removal_rule=removal_rule or RemovalRule(),
+        keep_price=keep_price or KeepPrice(), **SELLER,  # type: ignore[arg-type]
     )  # fmt: skip
     removal_records = InMemoryRemovalRepository()
 
     def removal(rule: RemovalRule) -> FileRemovalService:
         return FileRemovalService(
             call_repo, round_repo, review_repo, tenancy_repo, users, kinds, file_store,
-            removal_records, outbox, base_url, clock, rule,
+            removal_records, outbox, base_url, clock, rule, keep_price=settings.keep_price,
         )  # fmt: skip
+
+    keeping = KeepingService(
+        removal(settings.removal_rule), calls, credits, settings.keep_price, clock
+    )
 
     app = build_app(
         settings, auth, verification, tenancy, calls, rubrics, rounds, reviews, invitations, quick,
@@ -311,6 +318,7 @@ def make_harness(
         ai=ai if with_ai else None,
         credits=credits,
         feedback=feedback,
+        keeping=keeping,
     )  # fmt: skip
     client = TestClient(app, base_url=base_url, follow_redirects=False)
     return Harness(

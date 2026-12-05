@@ -26,8 +26,10 @@ def padded(megabytes: int) -> bytes:
 class VideoReview:
     """Sam's talk, and Sue asked to review it."""
 
-    def __init__(self, anonymity: str = "reviewers_hidden", *, download: bool = False) -> None:
-        self.c = Course()
+    def __init__(
+        self, anonymity: str = "reviewers_hidden", *, download: bool = False, **site
+    ) -> None:
+        self.c = Course(**site)  # `site`: the site's rule for removing videos, and its price
         self.sam = self.c.join_student("sam@x.fi", "Sam")
         self.sue = self.c.join_student("sue@x.fi", "Sue")
         self.call = create_call(self.c, "Talk", "video")

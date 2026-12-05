@@ -11,6 +11,35 @@
   {% if view.sees_feedback %}<p><a class="btn btn-secondary" href="/submissions/{{ sub.id }}/feedback">Reviews received</a></p>{% endif %}
   <div class="card artifact">{{ body | safe }}</div>
   <p><a href="{{ raw_url }}">Open the original</a></p>
+  {% if keep %}
+  <section class="card stack keep-box" id="keep">
+    <h2>How long this video stays</h2>
+    {% if kept %}<p class="notice" role="status">Done. This video now stays until {{ keep.stays_until|when }}.</p>{% endif %}
+    <p>This video stays on peerview.it until <strong>{{ keep.stays_until|when }}</strong>. Then
+      the video file is removed; the reviews and the comments stay. Its authors get an email
+      {{ removal.notice_days }} day{{ '' if removal.notice_days == 1 else 's' }} before.</p>
+    <p>Keep your own copy:
+      {% for n in keep.revisions %}<a href="/submissions/{{ sub.id }}/revisions/{{ n }}/raw?download=1" hx-boost="false" download>Download the video{% if keep.revisions | length > 1 %} (revision {{ n }}){% endif %}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+    {% if keep.selling %}
+    <form method="post" action="/submissions/{{ sub.id }}/keep" hx-boost="false" class="form">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <input type="hidden" name="until" value="{{ keep.until.date().isoformat() }}">
+      <p>As an organizer you can keep it {{ keep.days }} more days, until {{ keep.until|when }},
+        for <strong>{{ keep.cents|euros }}</strong> from your credit. You have {{ keep.balance|euros }}.</p>
+      {% if keep.enough %}
+      <button class="btn" type="submit">Keep {{ keep.days }} more days for {{ keep.cents|euros }}</button>
+      {% else %}
+      <p><a class="btn" href="/credit">Buy credit</a></p>
+      {% endif %}
+    </form>
+    {% elif keep.manages %}
+    <p>Should it stay longer? <a href="/contact">Write to us</a>.</p>
+    {% else %}
+    <p>Should it stay longer? An organizer of this review space can keep it here; you are
+      never asked to pay.</p>
+    {% endif %}
+  </section>
+  {% endif %}
 
   <h2>Revisions</h2>
   <ul class="list">

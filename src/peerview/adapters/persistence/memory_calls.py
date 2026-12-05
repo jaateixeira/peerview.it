@@ -101,9 +101,14 @@ class InMemoryCallRepository:
         existing.append(revision)
         return revision
 
-    def revisions_of_kinds(self, type_keys: Sequence[str]) -> list[Revision]:
+    def revisions_of_kinds(
+        self, type_keys: Sequence[str], submission_id: SubmissionId | None = None
+    ) -> list[Revision]:
         found = [
-            r for kept in self._revisions.values() for r in kept if r.artifact.type_key in type_keys
+            r
+            for of, kept in self._revisions.items()
+            for r in kept
+            if r.artifact.type_key in type_keys and submission_id in (None, of)
         ]
         return sorted(found, key=lambda r: (r.created_at, r.submission_id, r.number))
 

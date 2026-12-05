@@ -34,6 +34,7 @@
         <td>{% if e.kind == 'purchase' %}Bought ({{ e.reference }})
           {% elif e.kind == 'refund' %}Refunded ({{ e.related }})
           {% elif e.kind == 'hold' %}Held for an AI review
+          {% elif e.kind == 'keep' %}Kept a video 30 more days
           {% else %}Given back after an AI review{% endif %}</td>
         <td>{{ e.amount_cents | euros }}</td></tr>
       {% endfor %}
