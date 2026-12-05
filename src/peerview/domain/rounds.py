@@ -5,6 +5,9 @@ cardinality, allocation strategy and anonymity policy. A ReviewTask says that on
 Party reviews one Submission's revision in that round. Both sides are Parties, so nothing
 here cares whether people review groups, groups review people, or anything else.
 
+In a group call a round says who reviews other groups' work (ADR 0040): each member alone,
+a number of works each, or each group together, one shared review (as before).
+
 A round may say that its reviews are paid: a fee per review and the terms of payment, which
 reviewers see (ADR 0030). The organizer pays them outside peerview.it and marks each review
 as paid; peerview.it never handles that money. The fee is kept in integer euro cents.
@@ -36,6 +39,26 @@ _FEE = re.compile(r"(\d{1,7})(?:[.,](\d{1,2}))?")
 
 class InvalidRound(ValueError):
     pass
+
+
+class GroupReviews(StrEnum):
+    """Who reviews other groups' work in a group call (ADR 0040)."""
+
+    ALONE = "alone"  # each member reviews works of other groups on their own
+    TOGETHER = "together"  # each group writes one shared review of another group's work
+
+
+def group_reviews(value: str) -> GroupReviews:
+    try:
+        return GroupReviews(value)
+    except ValueError:
+        raise InvalidRound("Choose who reviews other groups' work.") from None
+
+
+def clean_per_member(value: int) -> int:
+    if not 1 <= value <= MAX_PER_SUBMISSION:
+        raise InvalidRound(f"Each member reviews between 1 and {MAX_PER_SUBMISSION} works.")
+    return value
 
 
 def clean_per_submission(value: int) -> int:
@@ -124,6 +147,14 @@ class ReviewRound:
     released_at: datetime | None = None  # an organizer released them early
     fee_cents: int | None = None  # paid reviews: the fee per review (ADR 0030)
     fee_terms: str = ""  # how and when the organizer pays
+    # In a group call: who reviews other groups' work, and how many works each member
+    # reviews when they review alone (ADR 0040)
+    group_reviews: str = GroupReviews.TOGETHER.value
+    per_member: int = 0
+
+    @property
+    def members_alone(self) -> bool:
+        return self.group_reviews == GroupReviews.ALONE.value
 
     def status(self, now: datetime) -> RoundStatus:
         if self.opens_at is not None and now < self.opens_at:

@@ -28,6 +28,7 @@ from peerview.domain.release import DEFAULT_RELEASE, RELEASE_OPTIONS
 from peerview.domain.rounds import (
     ANONYMITY_PRESETS,
     DEFAULT_ANONYMITY,
+    GroupReviews,
     InvalidRound,
     ReviewRound,
     ReviewTask,
@@ -36,7 +37,9 @@ from peerview.domain.rounds import (
     TaskId,
     anonymity_policy,
     clean_fee,
+    clean_per_member,
     clean_per_submission,
+    group_reviews,
     release_rule,
     validate_window,
 )
@@ -73,12 +76,14 @@ class RoundView:
     tasks: list[TaskView]
     gaps: list[Gap]
     submissions: int
+    reviewers_label: str = ""  # who reviews and how many (ADR 0040)
 
 
 @dataclass(frozen=True)
 class AllocationReport:
     created: int
     gaps: list[Gap]
+    short_members: int = 0  # members given fewer works than asked: too few to go round
 
 
 @dataclass(frozen=True)
@@ -115,6 +120,18 @@ def slot_of(party: Party, groups: dict[GroupId, frozenset[UserId]]) -> Slot:
         return Slot(party_key(party), frozenset({party.user_id}))
     members = groups.get(GroupId(party.group_id), frozenset())
     return Slot(party_key(party), frozenset(str(m) for m in members))
+
+
+def reviewers_label(round_: ReviewRound, call: Call) -> str:
+    """Who reviews in this round and how many, in words (ADR 0040)."""
+    per = round_.per_submission
+    per_work = f"{per} review{'' if per == 1 else 's'} per submission"
+    if not call.group_work:
+        return per_work
+    if round_.members_alone:
+        n = round_.per_member
+        return f"Each member reviews {n} work{'' if n == 1 else 's'} of other groups, alone"
+    return f"Each group writes one shared review; {per_work}"
 
 
 class RoundsService:
@@ -170,9 +187,11 @@ class RoundsService:
         release_key: str = DEFAULT_RELEASE.value,
         fee_cents: int | None = None,
         fee_terms: str = "",
+        group_reviews: str = GroupReviews.TOGETHER.value,
+        per_member: int = 0,
     ) -> ReviewRound:
         call = self._managed_call(actor, call_id)
-        self._registry.get(strategy_key)  # UnknownStrategy for a bad key
+        who, per_member = self._who_reviews(call, strategy_key, group_reviews, per_member)
         anonymity_policy(anonymity_key)
         release_rule(release_key)
         validate_window(opens_at, closes_at)
@@ -194,6 +213,8 @@ class RoundsService:
                 release_key,
                 fee_cents=fee,
                 fee_terms=terms,
+                group_reviews=who,
+                per_member=per_member,
             )
             try:
                 self._repo.add_round(round_)
@@ -215,11 +236,22 @@ class RoundsService:
         release_key: str | None = None,
         fee_cents: int | None = None,
         fee_terms: str = "",
+        group_reviews: str | None = None,
+        per_member: int | None = None,
     ) -> ReviewRound:
         """The round's settings, all of them, as the form sends them: no fee means the
-        reviews are not paid."""
-        round_, _ = self._managed_round(actor, round_id)
-        self._registry.get(strategy_key)
+        reviews are not paid. Who reviews cannot change once reviews are written."""
+        round_, call = self._managed_round(actor, round_id)
+        who, per_member = self._who_reviews(
+            call,
+            strategy_key,
+            round_.group_reviews if group_reviews is None else group_reviews,
+            round_.per_member if per_member is None else per_member,
+        )
+        if who != round_.group_reviews:
+            self._refuse_if_reviewed(
+                round_.id, "Reviews have been written, so who reviews can no longer change."
+            )
         anonymity_policy(anonymity_key)
         release_rule(release_key or round_.release_key)
         validate_window(opens_at, closes_at)
@@ -234,6 +266,8 @@ class RoundsService:
             release_key=release_key or round_.release_key,
             fee_cents=fee,
             fee_terms=terms,
+            group_reviews=who,
+            per_member=per_member,
         )
         self._repo.update_round(updated)
         return updated
@@ -293,6 +327,8 @@ class RoundsService:
         submissions = self._repo_submissions(call)
         if not submissions:
             raise InvalidRound("There are no submissions to allocate yet.")
+        if call.group_work and round_.members_alone:
+            return self._allocate_members(round_, call, strategy, submissions, kept, seed)
         groups = self._groups(call.space_id)
         reviewers = self._reviewer_ids(call.space_id)
         authors = {
@@ -332,6 +368,56 @@ class RoundsService:
             for k, m in chosen.shortfall.items()
         ]
         return AllocationReport(len(tasks), gaps)
+
+    def _allocate_members(
+        self,
+        round_: ReviewRound,
+        call: Call,
+        strategy: AllocationStrategy,
+        submissions: list[Submission],
+        kept: list[ReviewTask],
+        seed: int | None,
+    ) -> AllocationReport:
+        """Each member of a group that handed in work, who holds the reviewer role, reviews
+        `per_member` works of other groups alone (ADR 0040)."""
+        groups = self._groups(call.space_id)
+        reviewers = self._reviewer_ids(call.space_id)
+        members: dict[str, Slot] = {}
+        for s in submissions:
+            group = party_key(s.author)
+            for uid in sorted(slot_of(s.author, groups).people & reviewers):
+                key = party_key(UserParty(uid))
+                members.setdefault(key, Slot(key, frozenset({uid}), group))
+        already: dict[str, int] = {}
+        for t in kept:
+            already[t.submission_id] = already.get(t.submission_id, 0) + 1
+        problem = Problem(
+            reviewers=list(members.values()),
+            submissions=[
+                Slot(s.id, slot_of(s.author, groups).people, party_key(s.author))
+                for s in submissions
+            ],
+            per_submission=0,
+            existing=frozenset((party_key(t.reviewer), str(t.submission_id)) for t in kept),
+            already=already,
+            per_reviewer=round_.per_member,
+        )
+        chosen = strategy.allocate(problem, self._seed() if seed is None else seed)
+        tasks = [
+            ReviewTask(
+                TaskId(self._new_id()),
+                round_.org_id,
+                round_.space_id,
+                round_.id,
+                UserParty(reviewer_key.removeprefix("user:")),
+                SubmissionId(sub_id),
+                self._latest_revision(SubmissionId(sub_id)),
+                False,
+            )
+            for reviewer_key, sub_id in chosen.pairs
+        ]
+        self._repo.replace_allocated_tasks(round_.id, tasks)
+        return AllocationReport(len(tasks), [], len(chosen.short_reviewers))
 
     def _reviewer_ids(self, space_id: SpaceId) -> frozenset[str]:
         """People who hold the reviewer role: the pool automatic allocation draws from."""
@@ -475,6 +561,29 @@ class RoundsService:
             raise NotFound
         return round_, self._managed_call(actor, round_.call_id)
 
+    def _who_reviews(
+        self, call: Call, strategy_key: str, who: str, per_member: int
+    ) -> tuple[str, int]:
+        """Who reviews other groups' work, checked against the call and the allocation rule
+        (ADR 0040). In a call for people, people review people: the choice does not apply."""
+        strategy = self._registry.get(strategy_key)  # UnknownStrategy for a bad key
+        for_members = getattr(strategy, "for_members", False)
+        alone = call.group_work and group_reviews(who) is GroupReviews.ALONE
+        if for_members and not alone:
+            raise InvalidRound(
+                f"'{strategy.label}' is for rounds where each member of a group reviews alone."
+            )
+        if not alone:
+            return GroupReviews.TOGETHER.value, 0
+        if strategy.automatic and not for_members:
+            names = ", ".join(
+                f"'{s.label}'"
+                for s in self._registry.all()
+                if getattr(s, "for_members", False) or not s.automatic
+            )
+            raise InvalidRound(f"When each member reviews alone, choose {names}.")
+        return GroupReviews.ALONE.value, clean_per_member(per_member)
+
     def _refuse_if_reviewed(self, round_id: RoundId, message: str) -> None:
         if self._reviews.reviews_in_round(round_id):
             raise InvalidRound(message)
@@ -538,10 +647,11 @@ class RoundsService:
         count: dict[SubmissionId, int] = {}
         for t in tasks:
             count[t.submission_id] = count.get(t.submission_id, 0) + 1
+        alone = call.group_work and round_.members_alone
         gaps = [
             Gap(s.title, count.get(s.id, 0))
             for s in submissions.values()
-            if count.get(s.id, 0) < round_.per_submission
+            if not alone and count.get(s.id, 0) < round_.per_submission
         ]
         return RoundView(
             round_,
@@ -553,4 +663,5 @@ class RoundsService:
             views,
             gaps,
             len(submissions),
+            reviewers_label(round_, call),
         )
