@@ -2,8 +2,14 @@
 {% block content %}
 <section class="stack">
   <p class="crumb"><a href="/spaces">Spaces</a> / <a href="/spaces/{{ ws.task.space_id }}/reviews">My reviews</a></p>
+  {% if ws.about %}
+  <h1>About {{ ws.about }}</h1>
+  <p><small>Your colleague in {{ ws.submission.title }}. Answer about their part in the group's work.
+    {% if ws.round.colleagues_named %}{{ ws.about }} will see that you wrote this.{% else %}{{ ws.about }} reads it as "Colleague A", "B" and so on, with what the others wrote, after the reviews are due.{% endif %}</small></p>
+  {% else %}
   <h1>{{ ws.submission.title }}</h1>
   <p><small>By {{ ws.author_label }}.</small></p>
+  {% endif %}
   <p><small>{{ ws.call.title }}, round {{ ws.round.number }}, revision {{ ws.revision.number }}.
     {% if ws.shared %}Group review by {{ ws.reviewer_label }}: every member can edit it.{% endif %}
     {% if ws.closed %}This round has closed; the review can no longer change.{% elif not ws.can_edit %}You are reading this review; only the reviewer can edit it.{% endif %}</small></p>
@@ -18,11 +24,13 @@
   </aside>
   {% endif %}
 
-  <div class="workspace">
+  <div class="workspace{% if ws.about %} workspace-colleague{% endif %}">
+    {% if not ws.about %}
     <div class="workspace-artifact card" id="artifact" {% if ws.annotatable and ws.can_edit %}data-annotatable{% endif %}>
       <h2>The work</h2>
       <div class="artifact">{{ ws.artifact_html | safe }}</div>
     </div>
+    {% endif %}
 
     <div class="workspace-side stack">
       {% if ws.questions %}
@@ -57,6 +65,7 @@
       </form>
       {% endif %}
 
+      {% if not ws.about %}
       <section class="card stack" id="comments">
         <h2>Comments on the work</h2>
         {% if ws.can_edit %}
@@ -94,6 +103,7 @@
           {% else %}<li>No comments yet.</li>{% endfor %}
         </ul>
       </section>
+      {% endif %}
 
       {% if ws.shared and ws.trail %}
       <section class="card">

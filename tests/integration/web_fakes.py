@@ -230,14 +230,15 @@ def make_harness(
         [NumericCriterion(), LevelsCriterion(), YesNoCriterion(), TextCriterion(), VoteCriterion()]
     )
     artifacts = kinds
+    round_repo, review_repo = InMemoryRoundRepository(), InMemoryReviewRepository()
     rubrics = RubricsService(
         rubric_repo,
         call_repo,
         tenancy,
         criteria,
         lambda: f"r{next(ids)}",
+        rounds_repo=round_repo,
     )
-    round_repo, review_repo = InMemoryRoundRepository(), InMemoryReviewRepository()
     rounds = RoundsService(
         round_repo,
         review_repo,
@@ -250,6 +251,7 @@ def make_harness(
         ),
         lambda: f"q{next(ids)}",
         clock,
+        rubrics=rubrics,
     )
     invitations = InvitationsService(
         round_repo,

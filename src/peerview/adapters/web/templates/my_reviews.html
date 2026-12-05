@@ -6,7 +6,12 @@
   <ul class="list cards">
     {% for t in tasks %}
     <li class="card">
+      {% if t.about %}
+      <strong><a href="/tasks/{{ t.task.id }}">About {{ t.about }}, your colleague</a></strong> <span class="pill">{{ t.state }}</span>
+      <small>{{ t.submission_title }}.</small>
+      {% else %}
       <strong><a href="/tasks/{{ t.task.id }}">{{ t.submission_title }}</a></strong> <span class="pill">{{ t.state }}</span>
+      {% endif %}
       <small>{{ t.call_title }}, round {{ t.round_number }}{% if t.closes_at %}, due {{ t.closes_at|when }}{% endif %}{% if t.status.value == 'closed' %} (closed){% endif %}</small>
       {% if t.fee_cents %}<br><small>Paid review: {{ t.fee_cents|euros }}.{% if t.fee_terms %} {{ t.fee_terms }}{% endif %}{% if t.paid_at %} <strong>Marked paid {{ t.paid_at|when }}.</strong>{% endif %}</small>{% endif %}
     </li>

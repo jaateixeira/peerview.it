@@ -17,6 +17,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy import false as sa_false
 
 metadata = MetaData()
 
@@ -357,6 +358,10 @@ review_rounds = Table(
     # and how many works each member reviews (ADR 0040)
     Column("group_reviews", String(16), nullable=False, server_default="together"),
     Column("per_member", Integer, nullable=False, server_default="0"),
+    # each member also reviews their colleagues, answering this rubric (ADR 0041)
+    Column("colleagues", Boolean, nullable=False, server_default=sa_false()),
+    Column("colleague_rubric_id", String(64), nullable=True),
+    Column("colleagues_named", Boolean, nullable=False, server_default=sa_false()),
     ForeignKeyConstraint(["call_id", "org_id"], ["calls.id", "calls.org_id"], ondelete="CASCADE"),
     UniqueConstraint("id", "org_id", name="uq_review_rounds_id_org"),
     UniqueConstraint("call_id", "number", name="uq_review_rounds_number"),
@@ -392,6 +397,8 @@ review_tasks = Table(
     Column("revision_number", Integer, nullable=False),
     Column("manual", Boolean, nullable=False),
     Column("paid_at", DateTime(timezone=True), nullable=True),  # marked paid (ADR 0030)
+    # the colleague a review is about (ADR 0041); empty for a review of the work itself
+    Column("subject_id", String(64), nullable=False, server_default=""),
     ForeignKeyConstraint(
         ["round_id", "org_id"], ["review_rounds.id", "review_rounds.org_id"], ondelete="CASCADE"
     ),
@@ -399,7 +406,12 @@ review_tasks = Table(
         ["submission_id", "org_id"], ["submissions.id", "submissions.org_id"], ondelete="CASCADE"
     ),
     UniqueConstraint(
-        "round_id", "reviewer_kind", "reviewer_id", "submission_id", name="uq_review_tasks_pair"
+        "round_id",
+        "reviewer_kind",
+        "reviewer_id",
+        "submission_id",
+        "subject_id",
+        name="uq_review_tasks_pair",
     ),
     UniqueConstraint("id", "org_id", name="uq_review_tasks_id_org"),
     Index("ix_review_tasks_round_id", "round_id"),

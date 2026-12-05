@@ -50,6 +50,7 @@ Every kind also takes comments about the whole work. An author can hand in a new
 
 | Feature | ADR |
 |---|---|
+| Read what your colleagues wrote about you, all at once after the reviews are due, as "Colleague A" unless the round names them; never what was written about others. | [0041](adr/0041-colleague-reviews.md) |
 | Hand in work from a call's link, alone or for a group. | [0011](adr/0011-calls-submissions-revisions.md), [0017](adr/0017-actors-calls-and-invitations.md) |
 | **Feedback received**: every released review, with the answers and each comment beside its place. One email per round when feedback is ready. | [0028](adr/0028-release-and-identity-mask.md) |
 | See the comments on the work itself: on the PDF's pages, under the lines of code, as marks on the video. | [0032](adr/0032-pdf-annotations-in-the-browser.md), [0035](adr/0035-code-review.md), [0037](adr/0037-video-review.md) |
@@ -68,6 +69,7 @@ Every kind also takes comments about the whole work. An author can hand in a new
 | Rounds: opening and due time, anonymity, reviews per work, and when authors see the reviews. | [0014](adr/0014-review-rounds-and-allocation.md), [0028](adr/0028-release-and-identity-mask.md) |
 | Allocation: random, round-robin or by hand. Nobody reviews their own or their group's work; the load is balanced; invited reviewers stay. | [0014](adr/0014-review-rounds-and-allocation.md), [0031](adr/0031-allocation-keeps-invited-reviewers.md) |
 | Group work: each member reviews a number of other groups' works alone (the default), or each group writes one shared review. Members alone are spread across groups, and two groups do not review each other where that can be avoided. | [0040](adr/0040-members-review-other-groups-alone.md) |
+| Colleague reviews: each member of a group reviews each colleague (contribution, communication, reliability, a comment, or questions of your own), anonymous to each other unless you name them. Scores per member, with the spread and who said what. | [0041](adr/0041-colleague-reviews.md) |
 | Authors review each other (n:n), as in a conference, and outside reviewers can be invited too. | [0031](adr/0031-allocation-keeps-invited-reviewers.md) |
 | One personal invitation per reviewer, emailed in the organizer's name or copied as a link. | [0017](adr/0017-actors-calls-and-invitations.md) |
 | Progress: who handed in, who reviewed. | [0015](adr/0015-review-workspace.md) |

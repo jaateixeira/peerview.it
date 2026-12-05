@@ -21,10 +21,18 @@ def build_feedback_router(*, feedback: FeedbackService, kit: WebKit) -> APIRoute
 
     def submission_page(request: Request, user: User, submission_id: str) -> Response:
         view = feedback.feedback(user.id, SubmissionId(submission_id))
+        # what colleagues wrote about me: to me only, never to the organizer here (ADR 0041)
+        about_me = (
+            [] if view.organizer else feedback.colleagues(user.id, SubmissionId(submission_id))
+        )
         return kit.render(
             request,
             "feedback.html",
-            {"page_title": f"Reviews: {view.submission.title}", "view": view},
+            {
+                "page_title": f"Reviews: {view.submission.title}",
+                "view": view,
+                "colleagues": about_me,
+            },
         )
 
     def received_page(request: Request, user: User, space_id: str) -> Response:

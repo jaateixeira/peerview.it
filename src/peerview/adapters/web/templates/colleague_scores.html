@@ -23,7 +23,9 @@
           <td>{% if found %}{{ "%.1f" | format(found[0].average) }} <small>of {{ found[0].top }}</small>{% else %}<small>none</small>{% endif %}</td>
           {% endfor %}
           <td>{% if m.scores.overall is not none %}{{ (m.scores.overall * 100) | round | int }}%{% else %}<small>none</small>{% endif %}</td>
-          <td>{% if m.scores.lowest is not none %}{{ (m.scores.lowest * 100) | round | int }}–{{ (m.scores.highest * 100) | round | int }}%{% endif %}</td>
+          {% set low = (m.scores.lowest * 100) | round | int if m.scores.lowest is not none else none %}
+          {% set high = (m.scores.highest * 100) | round | int if m.scores.highest is not none else none %}
+          <td>{% if low is not none %}{% if low == high %}{{ low }}%{% else %}{{ low }}–{{ high }}%{% endif %}{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>

@@ -146,6 +146,65 @@ def statement_and_vote(scale: VoteScale) -> RubricTemplate:
     )
 
 
+# The ready-made questions about a colleague (ADR 0041): contribution, communication and
+# reliability, each on four levels, then one comment. Made once per space, then reused.
+COLLEAGUE_REVIEW_NAME = "Colleague review"
+
+
+def _four(*lines: str) -> dict[str, str]:
+    return {"levels": "\n".join(lines)}
+
+
+def colleague_review() -> RubricTemplate:
+    return RubricTemplate(
+        "colleague-review",
+        COLLEAGUE_REVIEW_NAME,
+        "What each member of a group says about each colleague's part in the group's work.",
+        (
+            CriterionTemplate(
+                "Contribution",
+                "How much of the group's work did they do?",
+                "levels",
+                _four(
+                    "Little | Did little of the work",
+                    "Some | Did some, less than their share",
+                    "Their share | Did their share",
+                    "More | Did more than their share, and did it well",
+                ),
+            ),
+            CriterionTemplate(
+                "Communication",
+                "Did they keep the group informed and listen to the others?",
+                "levels",
+                _four(
+                    "Rarely | Hard to reach; others did not know what they were doing",
+                    "Sometimes | Kept in touch when asked",
+                    "Usually | Kept the group informed and listened",
+                    "Always | Kept everyone informed and helped others be heard",
+                ),
+            ),
+            CriterionTemplate(
+                "Reliability",
+                "Did they do what they said they would, on time?",
+                "levels",
+                _four(
+                    "Rarely | Others often had to finish their part",
+                    "Sometimes | Often late or unfinished",
+                    "Usually | Did what they said, mostly on time",
+                    "Always | Could always be counted on",
+                ),
+            ),
+            CriterionTemplate(
+                "Comment",
+                "One thing they did well, and one thing they could do better.",
+                "text",
+                weight=0,
+                required=False,
+            ),
+        ),
+    )
+
+
 _LEVELS = (
     "Not yet | The idea is missing or hard to follow\n"
     "Developing | Present, but needs more work\n"

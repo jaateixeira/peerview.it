@@ -57,7 +57,7 @@ def test_the_round_form_asks_who_reviews_in_a_group_call_only():
         '<input type="radio" name="group_reviews" value="alone" checked> Each member alone' in form
     )
     assert "Each group together, one shared review" in form
-    assert 'name="per_member" min="1" max="20" value="2"' in form
+    assert 'name="per_member" min="0" max="20" value="2"' in form
     assert 'value="across_groups" data-fits="alone" selected>Spread across groups, no swaps' in form
     assert "js/round-form.js" in form
     essays = create_call(p.c, "Essay", "text")
