@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 from peerview.application.criteria import CriterionRegistry, CriterionType
-from peerview.application.ports import CallRepository, RubricRepository
+from peerview.application.ports import CallRepository, RoundRepository, RubricRepository
 from peerview.application.tenancy import Forbidden, NotFound, SpaceView, TenancyService
 from peerview.domain.calls import CallId
 from peerview.domain.identity import UserId
@@ -59,9 +59,12 @@ class RubricsService:
         tenancy: TenancyService,
         registry: CriterionRegistry,
         new_id: Callable[[], str],
+        *,
+        rounds_repo: RoundRepository | None = None,
     ) -> None:
         self._repo = repo
         self._calls = calls_repo
+        self._rounds = rounds_repo  # rounds may ask a rubric about colleagues (ADR 0041)
         self._tenancy = tenancy
         self._registry = registry
         self._new_id = new_id
@@ -175,6 +178,8 @@ class RubricsService:
     def delete_rubric(self, actor: UserId, rubric_id: RubricId) -> None:
         rubric = self._managed(actor, rubric_id)
         if self._calls.calls_using_rubric(rubric.id):
+            raise RubricInUse
+        if self._rounds is not None and self._rounds.rounds_using_rubric(rubric.id):
             raise RubricInUse
         self._repo.delete_rubric(rubric.id)
 

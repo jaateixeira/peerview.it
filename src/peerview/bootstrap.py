@@ -175,15 +175,16 @@ def create_app() -> FastAPI:
     )
     criterion_types = CriterionRegistry(discover_criterion_types())
     rubric_repo = SqlRubricRepository(engine)
+    strategies = StrategyRegistry(discover_allocation_strategies())
+    round_repo = SqlRoundRepository(engine)
     rubrics = RubricsService(
         rubric_repo,
         call_repo,
         tenancy,
         criterion_types,
         lambda: uuid.uuid4().hex,
+        rounds_repo=round_repo,
     )
-    strategies = StrategyRegistry(discover_allocation_strategies())
-    round_repo = SqlRoundRepository(engine)
     review_repo = SqlReviewRepository(engine)
     rounds = RoundsService(
         round_repo,
@@ -195,6 +196,7 @@ def create_app() -> FastAPI:
         strategies,
         lambda: uuid.uuid4().hex,
         lambda: datetime.now(UTC),
+        rubrics=rubrics,
     )
     invitations = InvitationsService(
         round_repo,

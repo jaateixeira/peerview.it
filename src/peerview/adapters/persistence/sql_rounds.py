@@ -22,6 +22,7 @@ from peerview.domain.invitations import Invitation
 from peerview.domain.party import GroupParty, Party, UserParty
 from peerview.domain.release import ReleaseRule
 from peerview.domain.rounds import ReviewRound, ReviewTask, RoundId, TaskId
+from peerview.domain.rubrics import RubricId
 from peerview.domain.tenancy import OrgId, SpaceId
 
 
@@ -59,6 +60,9 @@ def _round(row: Row) -> ReviewRound:
         row.fee_terms,
         row.group_reviews,
         row.per_member,
+        bool(row.colleagues),
+        RubricId(row.colleague_rubric_id) if row.colleague_rubric_id else None,
+        bool(row.colleagues_named),
     )
 
 
@@ -76,6 +80,7 @@ def _task(row: Row) -> ReviewTask:
         row.revision_number,
         bool(row.manual),
         _utc(row.paid_at),
+        UserId(row.subject_id) if row.subject_id else None,
     )
 
 
@@ -92,6 +97,7 @@ def _task_values(task: ReviewTask) -> dict[str, object]:
         "revision_number": task.revision_number,
         "manual": task.manual,
         "paid_at": task.paid_at,
+        "subject_id": task.subject or "",
     }
 
 
@@ -125,6 +131,9 @@ class SqlRoundRepository:
                         fee_terms=round_.fee_terms,
                         group_reviews=round_.group_reviews,
                         per_member=round_.per_member,
+                        colleagues=round_.colleagues,
+                        colleague_rubric_id=round_.colleague_rubric_id,
+                        colleagues_named=round_.colleagues_named,
                     )
                 )
         except IntegrityError:
@@ -151,8 +160,18 @@ class SqlRoundRepository:
                     fee_terms=round_.fee_terms,
                     group_reviews=round_.group_reviews,
                     per_member=round_.per_member,
+                    colleagues=round_.colleagues,
+                    colleague_rubric_id=round_.colleague_rubric_id,
+                    colleagues_named=round_.colleagues_named,
                 )
             )
+
+    def rounds_using_rubric(self, rubric_id: RubricId) -> list[ReviewRound]:
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                select(review_rounds).where(review_rounds.c.colleague_rubric_id == rubric_id)
+            ).all()
+        return [_round(r) for r in rows]
 
     def delete_round(self, round_id: RoundId) -> None:
         with self._engine.begin() as conn:

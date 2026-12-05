@@ -51,7 +51,33 @@
     {% endfor %}
   </article>
   {% else %}
-  <p>Nobody has been asked to review this work yet.</p>
+  {% if not colleagues %}<p>Nobody has been asked to review this work yet.</p>{% endif %}
   {% endfor %}
+
+  {# What colleagues wrote about me: only to me, all at once (ADR 0041) #}
+  {% if colleagues %}
+  <section class="stack" id="colleagues">
+    <h2>What your colleagues wrote about you</h2>
+    {% for c in colleagues %}
+    <article class="card stack">
+      <h3>Round {{ c.round.number }}</h3>
+      {% if not c.shown %}
+      <p>{{ c.handed_in }} of {{ c.expected }} colleague{{ '' if c.expected == 1 else 's' }} have written about you.
+        You read it all at once {% if c.round.closes_at %}after {{ c.round.closes_at|when }}{% else %}when an organizer shows it{% endif %}.</p>
+      {% else %}
+      {% if c.pair and not c.round.colleagues_named %}<p class="hint">You have one colleague in this round, so you know who wrote this.</p>{% endif %}
+      {% for rv in c.reviews %}
+      <section class="colleague-received">
+        <h4>{{ rv.label }}</h4>
+        <dl class="answers">
+          {% for a in rv.answers %}<dt>{{ a.title }}</dt><dd>{{ a.text }}</dd>{% endfor %}
+        </dl>
+      </section>
+      {% else %}<p>None of your colleagues handed in a review.</p>{% endfor %}
+      {% endif %}
+    </article>
+    {% endfor %}
+  </section>
+  {% endif %}
 </section>
 {% endblock %}

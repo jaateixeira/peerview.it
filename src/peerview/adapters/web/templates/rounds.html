@@ -12,6 +12,7 @@
     <h2>Round {{ r.number }} <span class="pill">{{ v.status.value }}</span></h2>
     <p>{{ v.reviewers_label }}. {{ v.strategy_label }} allocation. {{ v.anonymity_label }}.
       {% if r.opens_at %}Opens {{ r.opens_at|when }}. {% endif %}{% if r.closes_at %}Reviews due {{ r.closes_at|when }}.{% endif %}</p>
+    {% if r.colleagues %}<p><a href="/rounds/{{ r.id }}/colleagues">Colleague reviews: scores per member</a></p>{% endif %}
     <p>Authors see the reviews: {{ v.release_label | lower }}.{% if r.released_at %} <strong>Released {{ r.released_at|when }}.</strong>{% endif %}</p>
     {% if r.fee_cents %}<p>Reviews are paid: {{ r.fee_cents|euros }} each.{% if r.fee_terms %} {{ r.fee_terms }}{% endif %} <small>You pay reviewers yourself; mark each review paid below.</small></p>{% endif %}
     {% if can_release and v.tasks and not r.released_at %}
@@ -41,7 +42,7 @@
       {% for t in v.tasks %}
         <tr>
           <td>{{ t.reviewer_label }}</td>
-          <td>{{ t.submission_title }} <small>(revision {{ t.task.revision_number }})</small></td>
+          <td>{% if t.about %}{{ t.about }} <small>(colleague; {{ t.submission_title }})</small>{% else %}{{ t.submission_title }} <small>(revision {{ t.task.revision_number }})</small>{% endif %}</td>
           <td>{{ t.author_label }}</td>
           <td>{% if t.own_work %}{{ t.state }}{% else %}<a href="/tasks/{{ t.task.id }}">{{ t.state }}</a>{% endif %}</td>
           {% if r.fee_cents %}

@@ -18,6 +18,7 @@ from peerview.application.ports import (
     TenancyRepository,
     UserRepository,
 )
+from peerview.application.rubrics import RubricsService
 from peerview.application.tenancy import Forbidden, NotFound, TenancyService
 from peerview.domain.allocation import Problem, Slot, conflicts
 from peerview.domain.anonymity import Viewer
@@ -43,6 +44,7 @@ from peerview.domain.rounds import (
     release_rule,
     validate_window,
 )
+from peerview.domain.rubrics import COLLEAGUE_REVIEW_NAME, RubricId, colleague_review
 from peerview.domain.tenancy import GroupId, Permission, Role, SpaceId
 
 
@@ -55,6 +57,7 @@ class TaskView:
     state: str  # "not started", "draft" or "submitted"
     own_work: bool = False  # the organizer's own: reviewers masked, no link (ADR 0029)
     payable: bool = False  # a handed-in review of a paid round: it can be marked paid
+    about: str = ""  # a colleague review: the colleague it is about (ADR 0041)
 
 
 @dataclass(frozen=True)
@@ -84,6 +87,7 @@ class AllocationReport:
     created: int
     gaps: list[Gap]
     short_members: int = 0  # members given fewer works than asked: too few to go round
+    colleague_tasks: int = 0  # reviews of colleagues made (ADR 0041)
 
 
 @dataclass(frozen=True)
@@ -99,6 +103,7 @@ class MyTask:
     fee_cents: int | None = None  # the round's reviews are paid (ADR 0030)
     fee_terms: str = ""
     paid_at: datetime | None = None  # the organizer marked this review paid
+    about: str = ""  # a colleague review: the colleague's name; the reviewer knows (ADR 0041)
 
 
 PAIRABLE_ROLES = frozenset({Role.REVIEWER, Role.ORGANIZER})  # by hand, an organizer may review
@@ -128,10 +133,14 @@ def reviewers_label(round_: ReviewRound, call: Call) -> str:
     per_work = f"{per} review{'' if per == 1 else 's'} per submission"
     if not call.group_work:
         return per_work
+    hidden = "named" if round_.colleagues_named else "anonymous to each other"
+    also = f"; each member also reviews each colleague ({hidden})" if round_.colleagues else ""
+    if round_.members_alone and round_.per_member == 0:
+        return f"Each member reviews each colleague ({hidden})" if round_.colleagues else ""
     if round_.members_alone:
         n = round_.per_member
-        return f"Each member reviews {n} work{'' if n == 1 else 's'} of other groups, alone"
-    return f"Each group writes one shared review; {per_work}"
+        return f"Each member reviews {n} work{'' if n == 1 else 's'} of other groups, alone{also}"
+    return f"Each group writes one shared review; {per_work}{also}"
 
 
 class RoundsService:
@@ -146,8 +155,12 @@ class RoundsService:
         registry: StrategyRegistry,
         new_id: Callable[[], str],
         clock: Callable[[], datetime],
+        *,
+        rubrics: RubricsService | None = None,
     ) -> None:
         self._repo = repo
+        # the questions about each colleague, and the ready-made ones (ADR 0041)
+        self._rubrics = rubrics
         self._reviews = reviews
         self._calls = calls_repo
         self._tenancy = tenancy
@@ -189,9 +202,17 @@ class RoundsService:
         fee_terms: str = "",
         group_reviews: str = GroupReviews.TOGETHER.value,
         per_member: int = 0,
+        colleagues: bool = False,
+        colleague_rubric: str = "",
+        colleagues_named: bool = False,
     ) -> ReviewRound:
+        """`colleague_rubric`: the id of a rubric of this space, or empty for the ready-made
+        colleague questions (ADR 0041)."""
         call = self._managed_call(actor, call_id)
-        who, per_member = self._who_reviews(call, strategy_key, group_reviews, per_member)
+        who, per_member = self._who_reviews(
+            call, strategy_key, group_reviews, per_member, colleagues=colleagues
+        )
+        rubric_id = self._colleague_rubric(actor, call, colleagues, colleague_rubric)
         anonymity_policy(anonymity_key)
         release_rule(release_key)
         validate_window(opens_at, closes_at)
@@ -215,6 +236,9 @@ class RoundsService:
                 fee_terms=terms,
                 group_reviews=who,
                 per_member=per_member,
+                colleagues=colleagues,
+                colleague_rubric_id=rubric_id,
+                colleagues_named=colleagues and colleagues_named,
             )
             try:
                 self._repo.add_round(round_)
@@ -238,20 +262,34 @@ class RoundsService:
         fee_terms: str = "",
         group_reviews: str | None = None,
         per_member: int | None = None,
+        colleagues: bool | None = None,
+        colleague_rubric: str | None = None,
+        colleagues_named: bool | None = None,
     ) -> ReviewRound:
         """The round's settings, all of them, as the form sends them: no fee means the
-        reviews are not paid. Who reviews cannot change once reviews are written."""
+        reviews are not paid. Who reviews, and the colleague reviews and their questions,
+        cannot change once reviews are written."""
         round_, call = self._managed_round(actor, round_id)
+        colleagues = round_.colleagues if colleagues is None else colleagues
         who, per_member = self._who_reviews(
             call,
             strategy_key,
             round_.group_reviews if group_reviews is None else group_reviews,
             round_.per_member if per_member is None else per_member,
+            colleagues=colleagues,
         )
-        if who != round_.group_reviews:
+        if colleague_rubric is None:
+            colleague_rubric = round_.colleague_rubric_id or ""
+        rubric_id = self._colleague_rubric(actor, call, colleagues, colleague_rubric)
+        if (who, colleagues, rubric_id) != (
+            round_.group_reviews,
+            round_.colleagues,
+            round_.colleague_rubric_id,
+        ):
             self._refuse_if_reviewed(
                 round_.id, "Reviews have been written, so who reviews can no longer change."
             )
+        named = round_.colleagues_named if colleagues_named is None else colleagues_named
         anonymity_policy(anonymity_key)
         release_rule(release_key or round_.release_key)
         validate_window(opens_at, closes_at)
@@ -268,6 +306,9 @@ class RoundsService:
             fee_terms=terms,
             group_reviews=who,
             per_member=per_member,
+            colleagues=colleagues,
+            colleague_rubric_id=rubric_id,
+            colleagues_named=colleagues and named,
         )
         self._repo.update_round(updated)
         return updated
@@ -315,7 +356,7 @@ class RoundsService:
         are allocated."""
         round_, call = self._managed_round(actor, round_id)
         strategy = self._registry.get(round_.strategy_key)
-        if not strategy.automatic:
+        if not strategy.automatic and not round_.colleagues:
             raise InvalidRound("This round pairs reviewers by hand. Add tasks one by one.")
         if round_.status(self._now()) is RoundStatus.CLOSED:
             raise InvalidRound("This round has closed.")
@@ -327,8 +368,14 @@ class RoundsService:
         submissions = self._repo_submissions(call)
         if not submissions:
             raise InvalidRound("There are no submissions to allocate yet.")
+        colleague = self._colleague_tasks(round_, call, submissions)
+        if not strategy.automatic:  # pairs by hand: only the colleague reviews are made here
+            self._repo.replace_allocated_tasks(round_.id, colleague)
+            return AllocationReport(0, [], colleague_tasks=len(colleague))
         if call.group_work and round_.members_alone:
-            return self._allocate_members(round_, call, strategy, submissions, kept, seed)
+            return self._allocate_members(
+                round_, call, strategy, submissions, kept, seed, colleague
+            )
         groups = self._groups(call.space_id)
         reviewers = self._reviewer_ids(call.space_id)
         authors = {
@@ -338,7 +385,8 @@ class RoundsService:
         }
         already: dict[str, int] = {}
         for t in kept:
-            already[t.submission_id] = already.get(t.submission_id, 0) + 1
+            if t.about_work:
+                already[t.submission_id] = already.get(t.submission_id, 0) + 1
         problem = Problem(
             reviewers=list(authors.values()),
             submissions=[Slot(s.id, self._slot(s.author, groups).people) for s in submissions],
@@ -362,12 +410,12 @@ class RoundsService:
             )
             for reviewer_key, sub_id in chosen.pairs
         ]
-        self._repo.replace_allocated_tasks(round_.id, tasks)
+        self._repo.replace_allocated_tasks(round_.id, tasks + colleague)
         gaps = [
             Gap(by_id[SubmissionId(k)].title, round_.per_submission - m)
             for k, m in chosen.shortfall.items()
         ]
-        return AllocationReport(len(tasks), gaps)
+        return AllocationReport(len(tasks), gaps, colleague_tasks=len(colleague))
 
     def _allocate_members(
         self,
@@ -377,6 +425,7 @@ class RoundsService:
         submissions: list[Submission],
         kept: list[ReviewTask],
         seed: int | None,
+        colleague: list[ReviewTask],
     ) -> AllocationReport:
         """Each member of a group that handed in work, who holds the reviewer role, reviews
         `per_member` works of other groups alone (ADR 0040)."""
@@ -416,8 +465,50 @@ class RoundsService:
             )
             for reviewer_key, sub_id in chosen.pairs
         ]
-        self._repo.replace_allocated_tasks(round_.id, tasks)
-        return AllocationReport(len(tasks), [], len(chosen.short_reviewers))
+        self._repo.replace_allocated_tasks(round_.id, tasks + colleague)
+        return AllocationReport(len(tasks), [], len(chosen.short_reviewers), len(colleague))
+
+    def _colleague_tasks(
+        self, round_: ReviewRound, call: Call, submissions: list[Submission]
+    ) -> list[ReviewTask]:
+        """Each member of a group, who holds the reviewer role, reviews each colleague: the
+        other members of the group, whether they review or not (ADR 0041)."""
+        if not (round_.colleagues and call.group_work):
+            return []
+        groups = self._groups(call.space_id)
+        reviewers = self._reviewer_ids(call.space_id)
+        tasks: list[ReviewTask] = []
+        for s in submissions:
+            if not isinstance(s.author, GroupParty):
+                continue
+            members = sorted(groups.get(GroupId(s.author.group_id), frozenset()))
+            revision = self._latest_revision(s.id)
+            for reviewer in members:
+                if reviewer not in reviewers:
+                    continue
+                tasks += [
+                    ReviewTask(
+                        TaskId(self._new_id()),
+                        round_.org_id,
+                        round_.space_id,
+                        round_.id,
+                        UserParty(reviewer),
+                        s.id,
+                        revision,
+                        False,
+                        subject=colleague,
+                    )
+                    for colleague in members
+                    if colleague != reviewer
+                ]
+        return tasks
+
+    def colleague_rubrics(self, actor: UserId, call_id: CallId) -> list[tuple[str, str]]:
+        """(id, name) of the rubrics an organizer may ask about colleagues (ADR 0041)."""
+        call = self._managed_call(actor, call_id)
+        if self._rubrics is None or not call.group_work:
+            return []
+        return [(r.id, r.name) for r in self._rubrics.rubrics(actor, call.space_id)]
 
     def _reviewer_ids(self, space_id: SpaceId) -> frozenset[str]:
         """People who hold the reviewer role: the pool automatic allocation draws from."""
@@ -539,6 +630,7 @@ class RoundsService:
                     round_.fee_cents,
                     round_.fee_terms,
                     task.paid_at,
+                    self._mask.people([task.subject])[task.subject] if task.subject else "",
                 )
             )
         far = datetime.max.replace(tzinfo=now.tzinfo)
@@ -562,7 +654,7 @@ class RoundsService:
         return round_, self._managed_call(actor, round_.call_id)
 
     def _who_reviews(
-        self, call: Call, strategy_key: str, who: str, per_member: int
+        self, call: Call, strategy_key: str, who: str, per_member: int, *, colleagues: bool
     ) -> tuple[str, int]:
         """Who reviews other groups' work, checked against the call and the allocation rule
         (ADR 0040). In a call for people, people review people: the choice does not apply."""
@@ -582,7 +674,30 @@ class RoundsService:
                 if getattr(s, "for_members", False) or not s.automatic
             )
             raise InvalidRound(f"When each member reviews alone, choose {names}.")
+        if colleagues and per_member == 0:
+            return GroupReviews.ALONE.value, 0  # a round of colleague reviews only
         return GroupReviews.ALONE.value, clean_per_member(per_member)
+
+    def _colleague_rubric(
+        self, actor: UserId, call: Call, colleagues: bool, chosen: str
+    ) -> RubricId | None:
+        """The questions about each colleague: a rubric of this space, or the ready-made
+        ones, made the first time and then reused (ADR 0041)."""
+        if not colleagues:
+            return None
+        if not call.group_work:
+            raise InvalidRound("Colleague reviews are for calls where groups hand in work.")
+        if self._rubrics is None:
+            raise InvalidRound("This site cannot ask about colleagues yet.")
+        own = self._rubrics.rubrics(actor, call.space_id)
+        if chosen:
+            if not any(r.id == chosen for r in own):
+                raise InvalidRound("Choose the questions about each colleague.")
+            return RubricId(chosen)
+        ready = next((r for r in own if r.name == COLLEAGUE_REVIEW_NAME), None)
+        if ready is None:
+            ready = self._rubrics.create_from(actor, call.space_id, colleague_review())
+        return ready.id
 
     def _refuse_if_reviewed(self, round_id: RoundId, message: str) -> None:
         if self._reviews.reviews_in_round(round_id):
@@ -615,6 +730,7 @@ class RoundsService:
         )
         own = {sid for sid, s in submissions.items() if self._mask.belongs(actor, s.author)}
         labels = {t.id: names[t.reviewer] for t in tasks}
+        about = self._mask.people([t.subject for t in tasks if t.subject])
         for sid in own:
             mine = sorted((t for t in tasks if t.submission_id == sid), key=lambda t: t.id)
             masked = self._mask.reviewers(
@@ -639,14 +755,18 @@ class RoundsService:
                 round_.fee_cents is not None
                 and state(t) == "submitted"
                 and t.submission_id not in own,
+                about[t.subject] if t.subject else "",
             )
             for t in tasks
             if t.submission_id in submissions
         ]
-        views.sort(key=lambda v: (v.submission_title.lower(), v.reviewer_label.lower()))
+        views.sort(
+            key=lambda v: (v.submission_title.lower(), bool(v.about), v.reviewer_label.lower())
+        )
         count: dict[SubmissionId, int] = {}
         for t in tasks:
-            count[t.submission_id] = count.get(t.submission_id, 0) + 1
+            if t.about_work:
+                count[t.submission_id] = count.get(t.submission_id, 0) + 1
         alone = call.group_work and round_.members_alone
         gaps = [
             Gap(s.title, count.get(s.id, 0))
