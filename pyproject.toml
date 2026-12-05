@@ -50,6 +50,7 @@ yes_no = "peerview.plugins.criteria:YesNoCriterion"
 criterion_text = "peerview.plugins.criteria:TextCriterion"
 random = "peerview.plugins.allocation:RandomStrategy"
 round_robin = "peerview.plugins.allocation:RoundRobinStrategy"
+across_groups = "peerview.plugins.allocation:AcrossGroupsStrategy"
 manual = "peerview.plugins.allocation:ManualStrategy"
 
 [dependency-groups]

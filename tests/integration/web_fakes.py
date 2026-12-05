@@ -63,7 +63,12 @@ from peerview.domain.credits import CreditPack
 from peerview.domain.identity import Email, ExternalClaims, Provider, UserId
 from peerview.domain.policy import DEFAULT_POLICY, VerificationPolicy
 from peerview.domain.removal import KeepPrice, RemovalRule
-from peerview.plugins.allocation import ManualStrategy, RandomStrategy, RoundRobinStrategy
+from peerview.plugins.allocation import (
+    AcrossGroupsStrategy,
+    ManualStrategy,
+    RandomStrategy,
+    RoundRobinStrategy,
+)
 from peerview.plugins.code import CodeArtifact
 from peerview.plugins.criteria import (
     LevelsCriterion,
@@ -240,7 +245,9 @@ def make_harness(
         tenancy,
         tenancy_repo,
         users,
-        StrategyRegistry([RandomStrategy(), RoundRobinStrategy(), ManualStrategy()]),
+        StrategyRegistry(
+            [RandomStrategy(), RoundRobinStrategy(), AcrossGroupsStrategy(), ManualStrategy()]
+        ),
         lambda: f"q{next(ids)}",
         clock,
     )

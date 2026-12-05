@@ -8,11 +8,16 @@ declared conflicts of interest).
 
 Reviews a submission already has, from reviewers added by hand or by invitation, stay: they
 count towards its target (`already`), and their pairs are never made twice (`existing`).
+
+When members of groups review other groups' work alone (ADR 0040), each reviewer gets a
+number of works instead (`per_reviewer`), and `across_groups` shares them out.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+import random
+from collections import Counter
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 
@@ -22,6 +27,7 @@ class Slot:
 
     key: str
     people: frozenset[str]
+    group: str = ""  # the group a member reviews from, or a work's group (ADR 0040)
 
 
 @dataclass(frozen=True)
@@ -33,6 +39,8 @@ class Problem:
     existing: frozenset[tuple[str, str]] = frozenset()  # pairs that must not be repeated
     # submission key -> reviews it already has, which count towards `per_submission`
     already: Mapping[str, int] = field(default_factory=dict[str, int])
+    # When members review other groups' work alone: how many works each reviewer gets
+    per_reviewer: int = 0
 
     def need(self, submission_key: str) -> int:
         """How many more reviews this submission should get."""
@@ -43,6 +51,8 @@ class Problem:
 class Allocation:
     pairs: tuple[tuple[str, str], ...]  # (reviewer key, submission key)
     shortfall: dict[str, int] = field(default_factory=dict[str, int])  # submission key -> missing
+    # reviewer key -> works fewer than `per_reviewer` (too few works they may review)
+    short_reviewers: dict[str, int] = field(default_factory=dict[str, int])
 
 
 def conflicts(reviewer: Slot, author: Slot, extra: Collection[tuple[str, str]] = ()) -> bool:
@@ -151,3 +161,139 @@ def loads(pairs: Iterable[tuple[str, str]]) -> dict[str, int]:
     for reviewer, _ in pairs:
         counts[reviewer] = counts.get(reviewer, 0) + 1
     return counts
+
+
+# -- members review other groups' work alone (ADR 0040) -------------------------------------------
+
+
+def across_groups(problem: Problem, seed: int) -> Allocation:
+    """Give each reviewer `problem.per_reviewer` works of other groups, or all they may
+    review if there are fewer.
+
+    The groups that handed in work sit on a circle, in an order the seed decides. A member
+    reviews the works of the groups ahead of their own, up to half way round, so that two
+    groups do not review each other; only when a member needs more works than that do they
+    go further, and then swaps cannot be avoided. Among the works they may take, a member
+    takes the one with the fewest reviews so far, and then one that fewer of their own group
+    review: the works get even numbers of reviews, from several groups. Last, reviews move
+    from the busiest works to the quietest, where that makes no swap."""
+    rng = random.Random(seed)
+    reviewers = list(problem.reviewers)
+    rng.shuffle(reviewers)
+    works = list(problem.submissions)
+    ahead = _circle(sorted({w.group for w in works}), rng)
+    tiebreak = {w.key: rng.random() for w in works}
+    count = Counter({w.key: problem.already.get(w.key, 0) for w in works})
+    from_group: Counter[tuple[str, str]] = Counter()  # (work, group) -> its reviewers from it
+    taken: dict[str, set[str]] = {r.key: set() for r in reviewers}
+    for _ in range(problem.per_reviewer):
+        for r in reviewers:
+            options = [w for w in works if w.key not in taken[r.key] and eligible(problem, r, w)]
+            if not options:
+                continue
+            w = min(
+                options,
+                key=lambda w: (
+                    not ahead(r.group, w.group),
+                    count[w.key],
+                    from_group[(w.key, r.group)],
+                    tiebreak[w.key],
+                ),
+            )
+            taken[r.key].add(w.key)
+            count[w.key] += 1
+            from_group[(w.key, r.group)] += 1
+    _even_out(problem, reviewers, works, ahead, taken, count)
+    order = {r.key: i for i, r in enumerate(problem.reviewers)}
+    index = {w.key: i for i, w in enumerate(works)}
+    pairs = sorted(
+        ((rk, wk) for rk, picked in taken.items() for wk in picked),
+        key=lambda p: (index[p[1]], order[p[0]]),
+    )
+    short = {
+        r.key: problem.per_reviewer - len(taken[r.key])
+        for r in problem.reviewers
+        if len(taken[r.key]) < problem.per_reviewer
+    }
+    return Allocation(tuple(pairs), short_reviewers=short)
+
+
+def _circle(groups: list[str], rng: random.Random) -> Callable[[str, str], bool]:
+    """Whether a member of group `a` may review group `b` with no risk of a swap: `b` is
+    ahead of `a` on the circle, no more than half way round. With an even number of groups,
+    the group exactly opposite counts for the first half of the circle only. A group with no
+    work of its own is never reviewed, so whoever it reviews cannot review it back."""
+    rng.shuffle(groups)
+    where = {g: i for i, g in enumerate(groups)}
+    size = len(groups)
+
+    def ahead(a: str, b: str) -> bool:
+        if a not in where or b not in where:
+            return True
+        step = (where[b] - where[a]) % size
+        if step == 0:
+            return False
+        if step * 2 < size:
+            return True
+        return step * 2 == size and where[a] * 2 < size
+
+    return ahead
+
+
+def _even_out(
+    problem: Problem,
+    reviewers: Sequence[Slot],
+    works: Sequence[Slot],
+    ahead: Callable[[str, str], bool],
+    taken: dict[str, set[str]],
+    count: Counter[str],
+) -> None:
+    """Move reviews from the busiest works to the quietest, by chains of single moves (one
+    member trades a work for another), never making a swap that was not there. Each member
+    keeps their number of works. Stops when the counts differ by at most one, or no chain is
+    left."""
+    by_key = {w.key: w for w in works}
+    for _ in range(4 * sum(len(t) for t in taken.values()) + 1):
+        busiest, quietest = max(count[w.key] for w in works), min(count[w.key] for w in works)
+        if busiest - quietest <= 1:
+            return
+        chain = _chain(problem, reviewers, by_key, ahead, taken, count, busiest)
+        if chain is None:
+            return
+        for member, frm, to in chain:
+            taken[member].discard(frm)
+            taken[member].add(to)
+            count[frm] -= 1
+            count[to] += 1
+
+
+def _chain(
+    problem: Problem,
+    reviewers: Sequence[Slot],
+    works: Mapping[str, Slot],
+    ahead: Callable[[str, str], bool],
+    taken: dict[str, set[str]],
+    count: Counter[str],
+    busiest: int,
+) -> list[tuple[str, str, str]] | None:
+    """A chain of moves (member, from work, to work) from a work with `busiest` reviews to
+    one with at least two fewer."""
+    starts = sorted(k for k in works if count[k] == busiest)
+    seen = set(starts)
+    queue: list[tuple[str, list[tuple[str, str, str]]]] = [(k, []) for k in starts]
+    for current, path in queue:
+        for r in reviewers:
+            if current not in taken[r.key]:
+                continue
+            safe = ahead(r.group, works[current].group)
+            for key, w in sorted(works.items()):
+                if key in seen or key in taken[r.key] or not eligible(problem, r, w):
+                    continue
+                if safe and not ahead(r.group, w.group):
+                    continue  # the move would make a swap
+                step = [*path, (r.key, current, key)]
+                if count[key] <= busiest - 2:
+                    return step
+                seen.add(key)
+                queue.append((key, step))
+    return None

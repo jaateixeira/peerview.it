@@ -57,6 +57,8 @@ def _round(row: Row) -> ReviewRound:
         _utc(row.released_at),
         row.fee_cents,
         row.fee_terms,
+        row.group_reviews,
+        row.per_member,
     )
 
 
@@ -121,6 +123,8 @@ class SqlRoundRepository:
                         released_at=round_.released_at,
                         fee_cents=round_.fee_cents,
                         fee_terms=round_.fee_terms,
+                        group_reviews=round_.group_reviews,
+                        per_member=round_.per_member,
                     )
                 )
         except IntegrityError:
@@ -145,6 +149,8 @@ class SqlRoundRepository:
                     release_key=round_.release_key,
                     fee_cents=round_.fee_cents,
                     fee_terms=round_.fee_terms,
+                    group_reviews=round_.group_reviews,
+                    per_member=round_.per_member,
                 )
             )
 

@@ -10,7 +10,7 @@
   {% set r = v.round %}
   <article class="card stack" id="round-{{ r.number }}">
     <h2>Round {{ r.number }} <span class="pill">{{ v.status.value }}</span></h2>
-    <p>{{ v.strategy_label }} allocation, {{ r.per_submission }} review{{ '' if r.per_submission == 1 else 's' }} per submission. {{ v.anonymity_label }}.
+    <p>{{ v.reviewers_label }}. {{ v.strategy_label }} allocation. {{ v.anonymity_label }}.
       {% if r.opens_at %}Opens {{ r.opens_at|when }}. {% endif %}{% if r.closes_at %}Reviews due {{ r.closes_at|when }}.{% endif %}</p>
     <p>Authors see the reviews: {{ v.release_label | lower }}.{% if r.released_at %} <strong>Released {{ r.released_at|when }}.</strong>{% endif %}</p>
     {% if r.fee_cents %}<p>Reviews are paid: {{ r.fee_cents|euros }} each.{% if r.fee_terms %} {{ r.fee_terms }}{% endif %} <small>You pay reviewers yourself; mark each review paid below.</small></p>{% endif %}

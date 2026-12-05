@@ -1,12 +1,34 @@
 {# Settings shared by the create and edit forms. Optional `r` is the round being edited. #}
-<label class="field">Reviews each submission gets
+{% set alone = (r.group_reviews == 'alone') if r else true %}
+{% if call.group_work %}
+{# Who reviews other groups' work (ADR 0040). static/js/round-form.js shows the number and
+   the allocation rules that fit; without it both numbers show and the server says what fits. #}
+<fieldset class="field" data-who-reviews>
+  <legend>Who reviews other groups' work</legend>
+  <label class="check"><input type="radio" name="group_reviews" value="alone" {% if alone %}checked{% endif %}>
+    Each member alone</label>
+  <label class="field" data-when="alone">Each member reviews this many works of other groups
+    <input type="number" name="per_member" min="1" max="20" value="{{ r.per_member if r and r.per_member else 2 }}"></label>
+  <label class="check"><input type="radio" name="group_reviews" value="together" {% if not alone %}checked{% endif %}>
+    Each group together, one shared review</label>
+</fieldset>
+{% endif %}
+<label class="field" {% if call.group_work %}data-when="together"{% endif %}>Reviews each submission gets
   <input type="number" name="per_submission" min="1" max="20" value="{{ r.per_submission if r else 2 }}" required>
 </label>
 <label class="field">Allocation
   <select name="strategy">
-    {% for s in strategies %}<option value="{{ s.key }}" {% if r and r.strategy_key == s.key %}selected{% endif %}>{{ s.label }}</option>{% endfor %}
+    {% for s in strategies %}
+    {% set for_members = s.for_members is defined and s.for_members %}
+    {% if call.group_work or not for_members %}
+    <option value="{{ s.key }}" {% if call.group_work %}data-fits="{{ 'alone' if for_members else ('together' if s.automatic else 'both') }}"{% endif %}
+      {% if (r and r.strategy_key == s.key) or (not r and call.group_work and for_members) %}selected{% endif %}>{{ s.label }}</option>
+    {% endif %}
+    {% endfor %}
   </select>
 </label>
+{% if call.group_work %}<p class="hint" data-when="alone">Spread across groups: each member reviews works of other groups
+  only, a work's reviewers come from several groups, and two groups do not review each other where that can be avoided.</p>{% endif %}
 <label class="field">Identities
   <select name="anonymity">
     {% for key, label in anonymity_options %}<option value="{{ key }}" {% if (r.anonymity_key if r else default_anonymity) == key %}selected{% endif %}>{{ label }}</option>{% endfor %}

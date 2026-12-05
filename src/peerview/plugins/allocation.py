@@ -1,10 +1,10 @@
-"""Built-in allocation strategies: random, round robin, manual."""
+"""Built-in allocation strategies: random, round robin, spread across groups, manual."""
 
 from __future__ import annotations
 
 import random
 
-from peerview.domain.allocation import Allocation, Problem, balanced_assign
+from peerview.domain.allocation import Allocation, Problem, across_groups, balanced_assign
 
 
 class RandomStrategy:
@@ -34,6 +34,18 @@ class RoundRobinStrategy:
             shift = seed % n
             reviewers = reviewers[shift:] + reviewers[:shift]
         return balanced_assign(problem, reviewers, submissions)
+
+
+class AcrossGroupsStrategy:
+    """For members of groups who review other groups' work alone (ADR 0040)."""
+
+    key = "across_groups"
+    label = "Spread across groups, no swaps"
+    automatic = True
+    for_members = True  # only when each member of a group reviews alone
+
+    def allocate(self, problem: Problem, seed: int) -> Allocation:
+        return across_groups(problem, seed)
 
 
 class ManualStrategy:
