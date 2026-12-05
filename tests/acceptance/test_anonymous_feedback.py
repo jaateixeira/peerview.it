@@ -56,6 +56,7 @@ class AnonymousRoundPage:
     def create_double_anonymous(self) -> None:
         self.page.get_by_role("link", name="Review rounds").click()
         form = self.page.locator("form", has=self.page.get_by_role("heading", name="Add round 1"))
+        form.wait_for()  # the page has arrived before we look at what it asks
         together = form.get_by_role("radio", name="Each group together, one shared review")
         if together.count():  # a group call asks who reviews (ADR 0040)
             together.check()
