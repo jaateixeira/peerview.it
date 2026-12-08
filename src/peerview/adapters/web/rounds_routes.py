@@ -185,6 +185,9 @@ def build_rounds_router(
             "closes_at": parse_due(kit.text(f, "closes_on"), kit.text(f, "closes_time"), zone),
             "fee_cents": parse_fee(kit.text(f, "fee")),
             "fee_terms": kit.text(f, "fee_terms"),
+            # in a group call (ADR 0040); a call for people sends neither
+            "group_reviews": kit.text(f, "group_reviews") or "together",
+            "per_member": whole(kit.text(f, "per_member"), 0),
         }
 
     @router.post("/calls/{call_id}/rounds")
@@ -246,6 +249,11 @@ def build_rounds_router(
             note = f"Allocated {report.created} review{'' if report.created == 1 else 's'}."
             if report.gaps:
                 note += f" {len(report.gaps)} submission(s) have fewer reviewers than asked for."
+            if report.short_members:
+                note += (
+                    f" {report.short_members} member(s) have fewer works than asked for: "
+                    "there are not enough works of other groups."
+                )
             return note
 
         return await act(request, call_id, action)

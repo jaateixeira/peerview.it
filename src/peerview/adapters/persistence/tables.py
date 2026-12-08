@@ -353,6 +353,10 @@ review_rounds = Table(
     # paid reviews, terms only (ADR 0030): the fee per review in euro cents, and how it is paid
     Column("fee_cents", Integer, nullable=True),
     Column("fee_terms", String(300), nullable=False, server_default=""),
+    # in a group call: each member reviews other groups' work alone, or each group together,
+    # and how many works each member reviews (ADR 0040)
+    Column("group_reviews", String(16), nullable=False, server_default="together"),
+    Column("per_member", Integer, nullable=False, server_default="0"),
     ForeignKeyConstraint(["call_id", "org_id"], ["calls.id", "calls.org_id"], ondelete="CASCADE"),
     UniqueConstraint("id", "org_id", name="uq_review_rounds_id_org"),
     UniqueConstraint("call_id", "number", name="uq_review_rounds_number"),
