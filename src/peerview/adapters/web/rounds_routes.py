@@ -123,6 +123,7 @@ def build_rounds_router(
                 "call": call,
                 "views": views,
                 "strategies": rounds.strategies(),
+                "colleague_rubrics": rounds.colleague_rubrics(user.id, CallId(call_id)),
                 "anonymity_options": rounds.anonymity_options(),
                 "default_anonymity": DEFAULT_ANONYMITY,
                 "release_options": rounds.release_options(),
@@ -188,6 +189,10 @@ def build_rounds_router(
             # in a group call (ADR 0040); a call for people sends neither
             "group_reviews": kit.text(f, "group_reviews") or "together",
             "per_member": whole(kit.text(f, "per_member"), 0),
+            # each member also reviews each colleague (ADR 0041)
+            "colleagues": bool(kit.text(f, "colleagues")),
+            "colleague_rubric": kit.text(f, "colleague_rubric"),
+            "colleagues_named": bool(kit.text(f, "colleagues_named")),
         }
 
     @router.post("/calls/{call_id}/rounds")
@@ -226,6 +231,23 @@ def build_rounds_router(
             request, call_id, lambda u, _f: rounds.delete_round(u.id, RoundId(round_id))
         )
 
+    @router.get("/rounds/{round_id}/colleagues", response_class=HTMLResponse)
+    async def colleague_scores(request: Request, round_id: str) -> Response:
+        """Each member's scores from their colleagues, for organizers (ADR 0041)."""
+        if feedback is None:
+            raise NotFound
+        service = feedback
+
+        def show(user: User) -> Response:
+            scores = service.colleague_scores(user.id, RoundId(round_id))
+            return kit.render(
+                request,
+                "colleague_scores.html",
+                {"page_title": f"Colleague reviews: {scores.call.title}", "s": scores},
+            )
+
+        return await run(show, current_user(request))
+
     @router.post("/rounds/{round_id}/release")
     async def release(request: Request, round_id: str) -> Response:
         """An organizer shows authors the reviews handed in so far (ADR 0028)."""
@@ -247,6 +269,9 @@ def build_rounds_router(
         def action(u: User, _f: FormData) -> str:
             report = rounds.allocate(u.id, RoundId(round_id))
             note = f"Allocated {report.created} review{'' if report.created == 1 else 's'}."
+            if report.colleague_tasks:
+                n = report.colleague_tasks
+                note += f" Made {n} review{'' if n == 1 else 's'} of colleagues."
             if report.gaps:
                 note += f" {len(report.gaps)} submission(s) have fewer reviewers than asked for."
             if report.short_members:

@@ -13,6 +13,7 @@ from peerview.domain.invitations import Invitation
 from peerview.domain.party import Party
 from peerview.domain.release import ReleaseRule
 from peerview.domain.rounds import ReviewRound, ReviewTask, RoundId, TaskId
+from peerview.domain.rubrics import RubricId
 from peerview.domain.tenancy import SpaceId
 
 
@@ -46,6 +47,9 @@ class InMemoryRoundRepository:
             del self._invitations[iid]
         for tid in [t.id for t in self._tasks.values() if t.round_id == round_id]:
             del self._tasks[tid]
+
+    def rounds_using_rubric(self, rubric_id: RubricId) -> list[ReviewRound]:
+        return [r for r in self._rounds.values() if r.colleague_rubric_id == rubric_id]
 
     def rounds_of_call(self, call_id: CallId) -> list[ReviewRound]:
         return sorted((r for r in self._rounds.values() if r.call_id == call_id), key=_number)
@@ -83,6 +87,7 @@ class InMemoryRoundRepository:
                 t.round_id == task.round_id
                 and t.reviewer == task.reviewer
                 and t.submission_id == task.submission_id
+                and t.subject == task.subject
                 for t in self._tasks.values()
             ):
                 raise DuplicateTask

@@ -389,6 +389,10 @@ class RoundRepository(Protocol):
 
     def delete_round(self, round_id: RoundId) -> None: ...
 
+    def rounds_using_rubric(self, rubric_id: RubricId) -> list[ReviewRound]:
+        """Rounds whose colleague reviews answer this rubric (ADR 0041)."""
+        ...
+
     def rounds_of_call(self, call_id: CallId) -> list[ReviewRound]:
         """Ordered by number."""
         ...

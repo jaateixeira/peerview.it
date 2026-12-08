@@ -7,7 +7,8 @@
     {% for i in items %}
     <li class="card">
       <strong><a href="/submissions/{{ i.submission.id }}/feedback">{{ i.submission.title }}</a></strong>
-      <span class="pill">{{ i.shown }} of {{ i.expected }} to read</span>
+      {% if i.expected %}<span class="pill">{{ i.shown }} of {{ i.expected }} to read</span>{% endif %}
+      {% if i.colleagues %}<span class="pill">{{ i.colleagues }} from colleagues</span>{% endif %}
       <small>{{ i.call.title }}</small>
     </li>
     {% else %}<li>No reviews of your work yet.</li>{% endfor %}

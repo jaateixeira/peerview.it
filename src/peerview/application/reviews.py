@@ -46,7 +46,7 @@ from peerview.domain.reviews import (
     clean_comment,
 )
 from peerview.domain.rounds import ReviewRound, ReviewTask, RoundStatus, TaskId
-from peerview.domain.rubrics import Criterion
+from peerview.domain.rubrics import Criterion, RubricId
 from peerview.domain.tenancy import GroupId, Permission
 
 logger = logging.getLogger(__name__)
@@ -98,6 +98,7 @@ class Workspace:
     trail: list[EditView]
     annotatable: bool
     author_label: str  # the author's name, or "Anonymous author" (ADR 0028)
+    about: str | None = None  # a colleague review: the colleague's name (ADR 0041)
 
 
 @dataclass(frozen=True)
@@ -170,15 +171,19 @@ class ReviewsService:
         raw_url = f"/tasks/{task.id}/raw"
         questions: list[QuestionView] = []
         rubric_name = None
-        if call.rubric_id is not None:
-            rubric = self._rubrics.get_rubric(call.rubric_id)
+        rubric_id = self._rubric_id(access)
+        if rubric_id is not None:
+            rubric = self._rubrics.get_rubric(rubric_id)
             rubric_name = rubric.name if rubric else None
-            for c in self._rubrics.criteria_of(call.rubric_id):
+            for c in self._rubrics.criteria_of(rubric_id):
                 kind = self._criteria.get(c.type_key)
                 value = shown.get(c.id, "")
                 html = kind.render_html(c.config, f"criterion-{c.id}", value)
                 questions.append(QuestionView(c, html, value, (errors or {}).get(c.id)))
-        annotatable = bool(artifact_type.annotation_kind)
+        # A review of a colleague asks about the person: the work is not shown (ADR 0041)
+        colleague = task.subject
+        annotatable = bool(artifact_type.annotation_kind) and colleague is None
+        about = self._mask.people([colleague])[colleague] if colleague else None
         return Workspace(
             task,
             call,
@@ -186,7 +191,7 @@ class ReviewsService:
             revision,
             round_,
             artifact_type,
-            render_work(artifact_type, revision.artifact, raw_url, part),
+            render_work(artifact_type, revision.artifact, raw_url, part) if about is None else "",
             raw_url,
             questions,
             rubric_name,
@@ -200,6 +205,7 @@ class ReviewsService:
             self._trail(review) if review else [],
             annotatable,
             self._author_label(access, submission),
+            about,
         )
 
     def raw(self, actor: UserId, task_id: TaskId) -> Revision:
@@ -252,15 +258,16 @@ class ReviewsService:
         like any other, once it has at least one."""
         access = self._access(actor, task_id, write=True)
         existing = self._repo.review_of_task(task_id)
-        clean, problems = self._check(access.call, answers)
+        rubric_id = self._rubric_id(access)
+        clean, problems = self._check(rubric_id, answers)
         if problems:
             raise AnswerErrors(problems)
         final = submit or bool(existing and existing.submitted)
         if final:
-            missing = self._missing_required(access.call, clean)
+            missing = self._missing_required(rubric_id, clean)
             if missing:
                 raise InvalidReview("Answer the required questions: " + ", ".join(missing) + ".")
-            if not self._has_questions(access.call) and not (
+            if not self._has_questions(rubric_id) and not (
                 existing and self._repo.annotations_of(existing.id)
             ):
                 raise InvalidReview("Add at least one comment on the work before you submit.")
@@ -278,6 +285,10 @@ class ReviewsService:
         """A comment pinned to a place (the selector), or about the whole work when nothing is
         selected. Every kind of work takes comments on the whole of it."""
         access = self._access(actor, task_id, write=True)
+        if access.task.subject is not None:
+            raise InvalidReview(
+                "This review is about a colleague, not the work: answer the questions instead."
+            )
         call = access.call
         artifact_type = self._artifacts.get(call.artifact_type)
         revision = self._calls.get_revision(access.task.submission_id, access.task.revision_number)
@@ -357,14 +368,22 @@ class ReviewsService:
         group = self._tenancy_repo.get_group(GroupId(party.group_id))
         return group is not None and actor in group.members
 
+    @staticmethod
+    def _rubric_id(access: Access) -> RubricId | None:
+        """What the reviewer answers: the round's colleague questions for a review of a
+        colleague (ADR 0041), else the call's rubric."""
+        if access.task.subject is not None:
+            return access.round.colleague_rubric_id
+        return access.call.rubric_id
+
     def _check(
-        self, call: Call, answers: Mapping[str, str]
+        self, rubric_id: RubricId | None, answers: Mapping[str, str]
     ) -> tuple[dict[str, str], dict[str, str]]:
         clean: dict[str, str] = {}
         problems: dict[str, str] = {}
-        if call.rubric_id is None:
+        if rubric_id is None:
             return clean, problems
-        for c in self._rubrics.criteria_of(call.rubric_id):
+        for c in self._rubrics.criteria_of(rubric_id):
             kind = self._criteria.get(c.type_key)
             try:
                 value = kind.check_answer(c.config, answers.get(c.id, ""))
@@ -375,15 +394,15 @@ class ReviewsService:
                 clean[c.id] = value
         return clean, problems
 
-    def _has_questions(self, call: Call) -> bool:
-        return call.rubric_id is not None and bool(self._rubrics.criteria_of(call.rubric_id))
+    def _has_questions(self, rubric_id: RubricId | None) -> bool:
+        return rubric_id is not None and bool(self._rubrics.criteria_of(rubric_id))
 
-    def _missing_required(self, call: Call, clean: Mapping[str, str]) -> list[str]:
-        if call.rubric_id is None:
+    def _missing_required(self, rubric_id: RubricId | None, clean: Mapping[str, str]) -> list[str]:
+        if rubric_id is None:
             return []
         return [
             c.title
-            for c in self._rubrics.criteria_of(call.rubric_id)
+            for c in self._rubrics.criteria_of(rubric_id)
             if c.required and c.id not in clean
         ]
 

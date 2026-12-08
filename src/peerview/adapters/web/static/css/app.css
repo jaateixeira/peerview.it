@@ -558,3 +558,8 @@ input.link-box { width: 100%; margin-top: var(--space-2); background: var(--colo
 .video-download { margin: 0; font-size: var(--text-small); }
 .pin-lit { background: var(--color-accent-soft); border-radius: var(--radius-s); }
 .feedback-round:has(.video-review) > :not(.pins-on-work) { max-width: 712px; }
+/* A review of a colleague has no work beside it (ADR 0041). */
+@media (min-width: 60rem) {
+  .workspace.workspace-colleague { grid-template-columns: minmax(0, 46rem); }
+}
+.colleague-received + .colleague-received { border-top: 1px solid var(--color-line); padding-top: var(--space-3); }

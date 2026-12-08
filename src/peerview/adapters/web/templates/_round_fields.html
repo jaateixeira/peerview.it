@@ -8,9 +8,25 @@
   <label class="check"><input type="radio" name="group_reviews" value="alone" {% if alone %}checked{% endif %}>
     Each member alone</label>
   <label class="field" data-when="alone">Each member reviews this many works of other groups
-    <input type="number" name="per_member" min="1" max="20" value="{{ r.per_member if r and r.per_member else 2 }}"></label>
+    <input type="number" name="per_member" min="0" max="20" value="{{ r.per_member if r else 2 }}"></label>
   <label class="check"><input type="radio" name="group_reviews" value="together" {% if not alone %}checked{% endif %}>
     Each group together, one shared review</label>
+</fieldset>
+{# Each member reviews their colleagues, the other members of their group (ADR 0041) #}
+<fieldset class="field">
+  <legend>Colleagues</legend>
+  <label class="check"><input type="checkbox" name="colleagues" {% if r and r.colleagues %}checked{% endif %}>
+    Each member also reviews each colleague in their group</label>
+  <label class="field">Questions about each colleague
+    <select name="colleague_rubric">
+      <option value="">Ready-made: contribution, communication, reliability</option>
+      {% for id, name in colleague_rubrics %}<option value="{{ id }}" {% if r and r.colleague_rubric_id == id %}selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select></label>
+  <label class="check"><input type="checkbox" name="colleagues_named" {% if r and r.colleagues_named %}checked{% endif %}>
+    Members see which colleague wrote what</label>
+  <p class="hint">Otherwise a member reads "Colleague A", "Colleague B". Members read what colleagues
+    wrote about them all at once, after the reviews are due. In a group of two, who wrote it cannot
+    be hidden. For colleague reviews only, set the number of works of other groups to 0.</p>
 </fieldset>
 {% endif %}
 <label class="field" {% if call.group_work %}data-when="together"{% endif %}>Reviews each submission gets

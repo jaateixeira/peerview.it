@@ -17,6 +17,7 @@ from datetime import datetime
 from peerview.application.artifacts import ArtifactRegistry, NamesPlaces
 from peerview.application.criteria import (
     CriterionRegistry,
+    CriterionType,
     Tallies,
     UnknownCriterionType,
     answer_text,
@@ -33,8 +34,9 @@ from peerview.application.ports import (
     UserRepository,
 )
 from peerview.application.tenancy import Forbidden, NotFound, TenancyService
-from peerview.domain.anonymity import Viewer, is_revealed
+from peerview.domain.anonymity import Viewer, is_revealed, reviewer_pseudonym
 from peerview.domain.calls import Call, Submission, SubmissionId
+from peerview.domain.colleagues import Answered, MemberScores, summarize
 from peerview.domain.identity import UserId
 from peerview.domain.party import GroupParty, Party, UserParty
 from peerview.domain.release import RELEASE_OPTIONS
@@ -89,6 +91,49 @@ class RoundFeedback:
 
 
 @dataclass(frozen=True)
+class ColleagueReview:
+    label: str  # "Colleague A", or the colleague's name where the round names them
+    answers: list[AnswerView]
+
+
+@dataclass(frozen=True)
+class ColleagueFeedback:
+    """What a member's colleagues wrote about them in one round (ADR 0041)."""
+
+    round: ReviewRound
+    shown: bool  # after the due time, or when an organizer released the round
+    handed_in: int
+    expected: int
+    reviews: list[ColleagueReview]  # only once shown, all at once
+    pair: bool  # one colleague only: who wrote it cannot be hidden
+
+
+@dataclass(frozen=True)
+class MemberRow:
+    name: str
+    expected: int  # colleagues asked to review this member
+    scores: MemberScores
+    comments: list[tuple[str, str]]  # (colleague, what they wrote): organizers see names
+
+
+@dataclass(frozen=True)
+class GroupRow:
+    name: str
+    work_title: str
+    members: list[MemberRow]
+
+
+@dataclass(frozen=True)
+class ColleagueScores:
+    """For organizers: each member's scores from their colleagues in one round."""
+
+    round: ReviewRound
+    call: Call
+    questions: list[str]  # the questions answered with a score
+    groups: list[GroupRow]
+
+
+@dataclass(frozen=True)
 class FeedbackView:
     submission: Submission
     call: Call
@@ -105,6 +150,7 @@ class ReceivedItem:
     call: Call
     shown: int  # reviews I may read now
     expected: int
+    colleagues: int = 0  # what colleagues wrote about me that I may read now (ADR 0041)
 
 
 @dataclass(frozen=True)
@@ -186,6 +232,130 @@ class FeedbackService:
             )
         return FeedbackView(submission, call, self._mask.name(submission.author), organizer, rounds)
 
+    def colleagues(self, actor: UserId, submission_id: SubmissionId) -> list[ColleagueFeedback]:
+        """What colleagues wrote about `actor`, round by round: only to that member, all at
+        once after the due time (or when an organizer releases the round), under "Colleague
+        A" unless the round names them (ADR 0041). Nobody else reads it here."""
+        submission = self._calls.get_submission(submission_id)
+        call = self._calls.get_call(submission.call_id) if submission else None
+        if submission is None or call is None:
+            raise NotFound
+        self._tenancy.space_view(actor, submission.space_id)  # NotFound for outsiders
+        if not self._is_author(actor, submission):
+            raise NotFound
+        now = self._now()
+        result: list[ColleagueFeedback] = []
+        for round_ in self._rounds.rounds_of_call(call.id):
+            about_me = sorted(
+                (
+                    t
+                    for t in self._rounds.tasks_of_round(round_.id)
+                    if t.submission_id == submission.id and t.subject == actor
+                ),
+                key=lambda t: t.id,
+            )
+            if not about_me:
+                continue
+            ids = {t.id for t in about_me}
+            done = {
+                rv.task_id: rv
+                for rv in self._reviews.reviews_in_round(round_.id)
+                if rv.task_id in ids and rv.submitted
+            }
+            shown = round_.colleague_reviews_shown(now)
+            reviews: list[ColleagueReview] = []
+            if shown:
+                criteria = (
+                    self._rubrics.criteria_of(round_.colleague_rubric_id)
+                    if round_.colleague_rubric_id
+                    else []
+                )
+                names = self._mask.names([t.reviewer for t in about_me])
+                for index, task in enumerate(about_me):
+                    review = done.get(task.id)
+                    if review is None:
+                        continue
+                    label = (
+                        names[task.reviewer]
+                        if round_.colleagues_named
+                        else f"Colleague {reviewer_pseudonym(index).removeprefix('Reviewer ')}"
+                    )
+                    reviews.append(ColleagueReview(label, self._answers(criteria, review)))
+            result.append(
+                ColleagueFeedback(
+                    round_, shown, len(done), len(about_me), reviews, len(about_me) == 1
+                )
+            )
+        return result
+
+    def colleague_scores(self, actor: UserId, round_id: RoundId) -> ColleagueScores:
+        """Each member's scores from their colleagues, the spread and who said what, for the
+        space's organizers (ADR 0041). No mark is computed."""
+        round_ = self._rounds.get_round(round_id)
+        call = self._calls.get_call(round_.call_id) if round_ else None
+        if round_ is None or call is None:
+            raise NotFound
+        view = self._tenancy.space_view(actor, round_.space_id)
+        if Permission.ROUNDS_MANAGE not in view.permissions:
+            raise NotFound
+        criteria = (
+            self._rubrics.criteria_of(round_.colleague_rubric_id)
+            if round_.colleague_rubric_id
+            else []
+        )
+        kinds = {c.id: self._kind(c.type_key) for c in criteria}
+        scored = [c for c in criteria if (k := kinds[c.id]) and k.max_score(c.config)]
+        worded = [c for c in criteria if c not in scored]
+        tasks = [t for t in self._rounds.tasks_of_round(round_.id) if t.subject is not None]
+        done = {rv.task_id: rv for rv in self._reviews.reviews_in_round(round_.id) if rv.submitted}
+        names = self._mask.names([t.reviewer for t in tasks])
+        groups: list[GroupRow] = []
+        for submission in self._calls.submissions_in_call(call.id):
+            about = [t for t in tasks if t.submission_id == submission.id]
+            if not about:
+                continue
+            people = sorted({t.subject for t in about if t.subject}, key=str)
+            member_names = self._mask.people(people)
+            rows: list[MemberRow] = []
+            for person in sorted(people, key=lambda p: member_names[p].lower()):
+                theirs = [t for t in about if t.subject == person]
+                answered: list[Answered] = []
+                comments: list[tuple[str, str]] = []
+                for task in theirs:
+                    review = done.get(task.id)
+                    if review is None:
+                        continue
+                    found: dict[str, tuple[int, int]] = {}
+                    for c in scored:
+                        kind, value = kinds[c.id], review.answers.get(c.id, "")
+                        top = kind.max_score(c.config) if kind else None
+                        score = kind.score(c.config, value) if kind and value else None
+                        if score is not None and top:
+                            found[c.title] = (score, top)
+                    answered.append(Answered(found))
+                    comments += [
+                        (names[task.reviewer], text)
+                        for c in worded
+                        if (text := review.answers.get(c.id, "").strip())
+                    ]
+                rows.append(
+                    MemberRow(
+                        member_names[person],
+                        len(theirs),
+                        summarize([c.title for c in scored], answered),
+                        comments,
+                    )
+                )
+            groups.append(GroupRow(self._mask.name(submission.author), submission.title, rows))
+        groups.sort(key=lambda g: g.name.lower())
+        return ColleagueScores(round_, call, [c.title for c in scored], groups)
+
+    def _kind(self, type_key: str) -> CriterionType | None:
+        try:
+            return self._criteria.get(type_key)
+        except UnknownCriterionType:
+            return None
+
     def received(self, actor: UserId, space_id: SpaceId) -> list[ReceivedItem]:
         """My Submissions in this space that reviewers were given, newest first."""
         self._tenancy.space_view(actor, space_id)  # NotFound for outsiders
@@ -198,8 +368,10 @@ class FeedbackService:
                     standing = self._standing(round_, submission.id)
                     expected += len(standing.tasks)
                     shown += len(standing.reviews) if standing.released else 0
-                if expected:
-                    items.append(ReceivedItem(submission, call, shown, expected))
+                about_me = self.colleagues(actor, submission.id)
+                read = sum(len(c.reviews) for c in about_me)
+                if expected or about_me:
+                    items.append(ReceivedItem(submission, call, shown, expected, read))
         return sorted(items, key=lambda i: i.submission.created_at, reverse=True)
 
     # -- releasing --------------------------------------------------------
@@ -253,8 +425,14 @@ class FeedbackService:
         return True
 
     def _standing(self, round_: ReviewRound, submission_id: SubmissionId) -> _Standing:
+        """The reviews of the work itself: reviews of colleagues are not about the work and
+        are read apart (ADR 0041)."""
         tasks = sorted(
-            (t for t in self._rounds.tasks_of_round(round_.id) if t.submission_id == submission_id),
+            (
+                t
+                for t in self._rounds.tasks_of_round(round_.id)
+                if t.submission_id == submission_id and t.about_work
+            ),
             key=lambda t: t.id,
         )
         ids = {t.id for t in tasks}

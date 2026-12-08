@@ -260,7 +260,8 @@ class FileRemovalService:
                     self._rounds.invitations_of_round(round_.id),
                 )
             tasks, reviews, invitations = memo[round_.id]
-            mine = {t.id for t in tasks if t.submission_id == submission.id}
+            # reviews of colleagues are about people, not the video (ADR 0041)
+            mine = {t.id for t in tasks if t.submission_id == submission.id and t.about_work}
             # A reviewer invited to this work who has not opened the link yet has no task
             invited = any(not i.revoked and submission.id in i.submission_ids for i in invitations)
             if not mine and not invited:

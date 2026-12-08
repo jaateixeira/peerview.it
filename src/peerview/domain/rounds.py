@@ -6,7 +6,9 @@ Party reviews one Submission's revision in that round. Both sides are Parties, s
 here cares whether people review groups, groups review people, or anything else.
 
 In a group call a round says who reviews other groups' work (ADR 0040): each member alone,
-a number of works each, or each group together, one shared review (as before).
+a number of works each, or each group together, one shared review (as before). It may also
+have each member review their colleagues, the other members of their group (ADR 0041): such
+a task is about a person (`subject`), with the group's work as its context.
 
 A round may say that its reviews are paid: a fee per review and the terms of payment, which
 reviewers see (ADR 0030). The organizer pays them outside peerview.it and marks each review
@@ -24,8 +26,10 @@ from typing import NewType
 from peerview.domain.anonymity import AnonymityPolicy
 from peerview.domain.calls import CallId, SubmissionId
 from peerview.domain.credits import euros
+from peerview.domain.identity import UserId
 from peerview.domain.party import Party
 from peerview.domain.release import DEFAULT_RELEASE, ReleaseRule, feedback_released
+from peerview.domain.rubrics import RubricId
 from peerview.domain.tenancy import OrgId, SpaceId
 
 RoundId = NewType("RoundId", str)
@@ -151,10 +155,22 @@ class ReviewRound:
     # reviews when they review alone (ADR 0040)
     group_reviews: str = GroupReviews.TOGETHER.value
     per_member: int = 0
+    # Each member also reviews their colleagues (ADR 0041), answering this rubric; who wrote
+    # what is hidden from the colleague unless `colleagues_named`
+    colleagues: bool = False
+    colleague_rubric_id: RubricId | None = None
+    colleagues_named: bool = False
 
     @property
     def members_alone(self) -> bool:
         return self.group_reviews == GroupReviews.ALONE.value
+
+    def colleague_reviews_shown(self, now: datetime) -> bool:
+        """Whether members may read what their colleagues wrote: all at once, after the due
+        time or when an organizer releases the round, never one by one (ADR 0041)."""
+        if self.released_at is not None:
+            return True
+        return self.closes_at is not None and now >= self.closes_at
 
     def status(self, now: datetime) -> RoundStatus:
         if self.opens_at is not None and now < self.opens_at:
@@ -199,3 +215,10 @@ class ReviewTask:
     revision_number: int  # the revision reviewers see: the latest when the task was made
     manual: bool  # added by hand or by invitation, as opposed to produced by a strategy
     paid_at: datetime | None = None  # the organizer marked the review paid (ADR 0030)
+    # A review of a colleague: the member of the work's group it is about (ADR 0041). None:
+    # a review of the work itself
+    subject: UserId | None = None
+
+    @property
+    def about_work(self) -> bool:
+        return self.subject is None
